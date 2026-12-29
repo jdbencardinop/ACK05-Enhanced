@@ -24,7 +24,8 @@
 - [x] session undo/redo across Save, dirty baseline, and Revert to Saved
 - [x] Local App Data draft recovery after abnormal exit
 - [ ] default per-user configuration and startup load/save
-- [ ] tray status and auto-start
+- [x] minimize to tray, output status and tray controls
+- [ ] optional auto-start
 
 ## Vial-like expansion
 

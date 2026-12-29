@@ -126,6 +126,18 @@ behaves unexpectedly. Turning output OFF, disconnect, configuration replacement,
 and normal shutdown release synthetic held keys. Waiting for the device and
 connection state are reported in the bottom status bar.
 
+## Keep the remote running in the system tray
+
+Choose **Minimize** to hide the editor from the taskbar without changing output.
+Look for the remote icon in the Windows notification area, under **Show hidden
+icons** if necessary. Hover over it to check whether output is off, waiting for
+the remote, connected, or in an error state.
+
+Double-click the icon to restore the editor, or right-click for **Open editor**,
+**Turn output on** / **Turn output off**, and **Quit**. The first request to enable
+output opens the editor for confirmation. **Quit** and the window's **X** both
+stop output, release held keys, and exit. The next launch starts with output off.
+
 ## Profiles and files
 
 Profiles can match the foreground process name; an unmatched process uses the

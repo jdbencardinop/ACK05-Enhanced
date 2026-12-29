@@ -101,6 +101,9 @@ Date: 2026-07-21
   control. The editor always opens with output OFF; connection/waiting/error
   details remain separate in the status bar. The former Live runtime semantics,
   explicit first-use warning, hot-swap, and panic release are unchanged.
+- Minimize hides the editor in the Windows notification area without changing
+  output. The tray menu shows live status and offers restore, output toggle,
+  and Quit. Quit and window close both follow the normal shutdown path.
 - Workspace navigation shows the five direct pills while they fit. When their
   container becomes narrower than their measured widths, all five switch atomically
   to one active-workspace menu containing Keymap, Tap & Hold, Combos, Radial Menus,
@@ -250,7 +253,7 @@ OS出力には一般的なUndoがないため、保持状態を確実にrelease�
 - Direct Bluetooth protocol完成保証
 - `TO`、`OSL`、`LT`、`LM`、Vial互換の複数tap `TT`
 - 任意script、MIDI、HTTP、OBS連携
-- tray常駐、自動起動
+- 自動起動
 
 ## 将来拡張
 
@@ -259,7 +262,7 @@ OS出力には一般的なUndoがないため、保持状態を確実にrelease�
   要件は [docs/design/TAP_DANCE_REQUIREMENTS.md](docs/design/TAP_DANCE_REQUIREMENTS.md) を参照する。
 - `TO` / `OSL` / `LT` / `LM` / true `TT`
 - layer名、copy/paste、import/export
-- default per-user config、tray、live reload
+- default per-user config、live reload
 
 ## 既知リスク
 

@@ -3,7 +3,7 @@ using Ack05Enhanced.Windows;
 
 namespace Ack05Enhanced.App;
 
-public sealed class KeymapEditorForm : Form
+public sealed partial class KeymapEditorForm : Form
 {
     private const int MinimumWorkspaceHeight = 320;
     private const int MinimumActionPaletteHeight = 160;
@@ -168,6 +168,7 @@ public sealed class KeymapEditorForm : Form
         };
 
         BuildLayout();
+        InitializeTray();
         Shown += (_, _) => InitializeWorkspaceSplit();
         KeyDown += OnEditorKeyDown;
         _liveRuntime.StatusChanged += OnLiveStatusChanged;
@@ -423,10 +424,7 @@ public sealed class KeymapEditorForm : Form
         _undo.Click += (_, _) => Undo();
         actions.Controls.Add(_undo);
 
-        _live.Text = "Output OFF";
         _live.Width = 104;
-        _live.AccessibleName = "ACK05 output off";
-        _live.AccessibleDescription = "Enable ACK05 device capture and Windows keyboard or mouse output.";
         _live.Click += async (_, _) => await ToggleLiveAsync();
         actions.Controls.Add(_live);
 
@@ -2219,6 +2217,11 @@ public sealed class KeymapEditorForm : Form
 
     private async Task ToggleLiveAsync()
     {
+        if (_closing || !_live.Enabled)
+        {
+            return;
+        }
+
         _live.Enabled = false;
         try
         {
@@ -2226,13 +2229,12 @@ public sealed class KeymapEditorForm : Form
             {
                 UpdateStatus("Turning ACK05 output off...");
                 await _liveRuntime.StopAsync();
-                SetOutputButtonState("Output OFF", selected: false, accessibleName: "ACK05 output off");
-                UpdateStatus("Output off; pressed keys released.");
                 return;
             }
 
             if (!ValidateCurrent(showSuccess: false))
             {
+                RestoreEditor();
                 MessageBox.Show(
                     this,
                     _status.Text,
@@ -2244,6 +2246,7 @@ public sealed class KeymapEditorForm : Form
 
             if (!_liveConfirmed)
             {
+                RestoreEditor();
                 var result = MessageBox.Show(
                     this,
                     "Enable ACK05 output?\n\n" +
@@ -2265,12 +2268,11 @@ public sealed class KeymapEditorForm : Form
 
             UpdateStatus("Enabling ACK05 output...");
             await _liveRuntime.StartAsync(_configuration);
-            SetOutputButtonState("Output ON", selected: true, accessibleName: "ACK05 output on");
         }
         catch (Exception exception)
         {
-            SetOutputButtonState("Output ERR", selected: true, accessibleName: "ACK05 output error");
-            UpdateStatus($"Output error: {exception.Message}");
+            OnLiveStatusChanged(new Ack05LiveStatus(Ack05LiveState.Error, exception.Message));
+            RestoreEditor();
             MessageBox.Show(
                 this,
                 exception.Message,
@@ -2280,7 +2282,7 @@ public sealed class KeymapEditorForm : Form
         }
         finally
         {
-            _live.Enabled = true;
+            _live.Enabled = !_closing;
         }
     }
 
@@ -2322,30 +2324,21 @@ public sealed class KeymapEditorForm : Form
             return;
         }
 
+        SetOutputState(status.State);
         switch (status.State)
         {
             case Ack05LiveState.Stopped:
-                SetOutputButtonState("Output OFF", selected: false, accessibleName: "ACK05 output off");
                 UpdateStatus("Output off; pressed keys released.");
                 break;
             case Ack05LiveState.WaitingForDevice:
-                SetOutputButtonState(
-                    "Output ON",
-                    selected: true,
-                    accessibleName: "ACK05 output on; waiting for device");
                 UpdateStatus(string.IsNullOrWhiteSpace(status.Message)
                     ? "Output on; waiting for ACK05..."
                     : $"Output on; waiting for ACK05 ({status.Message})");
                 break;
             case Ack05LiveState.Connected:
-                SetOutputButtonState(
-                    "Output ON",
-                    selected: true,
-                    accessibleName: "ACK05 output on and connected");
                 UpdateStatus("Output on; ACK05 connected.");
                 break;
             case Ack05LiveState.Error:
-                SetOutputButtonState("Output ERR", selected: true, accessibleName: "ACK05 output error");
                 UpdateStatus($"Output error: {status.Message}");
                 break;
         }
@@ -2390,14 +2383,24 @@ public sealed class KeymapEditorForm : Form
         _radialOverlay.ShowState(state);
     }
 
-    private void SetOutputButtonState(string text, bool selected, string accessibleName)
+    private void SetOutputState(Ack05LiveState state)
     {
+        var (text, description) = state switch
+        {
+            Ack05LiveState.Stopped => ("Output OFF", "output off"),
+            Ack05LiveState.WaitingForDevice => ("Output ON", "output on; waiting for device"),
+            Ack05LiveState.Connected => ("Output ON", "output on and connected"),
+            Ack05LiveState.Error => ("Output ERR", "output error"),
+            _ => throw new ArgumentOutOfRangeException(nameof(state)),
+        };
         _live.Text = text;
-        _live.Selected = selected;
-        _live.AccessibleName = accessibleName;
-        _live.AccessibleDescription = selected
+        _live.Selected = state != Ack05LiveState.Stopped;
+        _live.AccessibleName = $"ACK05 {description}";
+        _live.AccessibleDescription = _live.Selected
             ? "Turn ACK05 device capture and Windows keyboard or mouse output off."
             : "Enable ACK05 device capture and Windows keyboard or mouse output.";
+        _trayIcon.Text = $"ACK05 Enhanced: {description}";
+        _trayStatus.Text = _live.AccessibleName;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -2431,6 +2434,7 @@ public sealed class KeymapEditorForm : Form
         {
             _closing = false;
             _live.Enabled = true;
+            RestoreEditor();
             MessageBox.Show(
                 this,
                 $"Could not turn output off safely: {exception.Message}",

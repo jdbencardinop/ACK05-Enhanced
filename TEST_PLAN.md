@@ -21,6 +21,23 @@ Expected:
 - Open Target emits exactly once on Down/Pulse, emits nothing on Up/reset, and a
   simulated shell failure is reported without throwing or changing held keys.
 
+## Windows system tray
+
+1. Start with output off. Minimize the editor. Check that the taskbar button
+   disappears and the remote icon's tooltip reports output off.
+2. Right-click the icon and choose **Open editor**. Maximize, minimize again,
+   then double-click the icon. Check that the editor returns maximized.
+3. Minimize and choose **Turn output on**. Check that the editor reappears
+   with the first-use warning. Answer **No**. Output must remain off.
+4. With a test configuration and a safe input target, confirm output. Check
+   the waiting and connected statuses with the remote unplugged and plugged in.
+   Minimize and verify that the mappings still work.
+5. With a mapped key held, choose **Turn output off** from the tray. Confirm
+   the key is released and the editor stays hidden. Re-enable, then repeat
+   with **Quit**. Verify key release, process exit, and removal of the icon.
+6. Repeat with an unsaved edit. Verify that draft recovery is offered on the
+   next launch, output starts off, and the window's **X** still exits.
+
 ## Open Target GUI and Windows shell
 
 1. With Output OFF, select K2 and choose **Open Target**. Confirm Cancel retains

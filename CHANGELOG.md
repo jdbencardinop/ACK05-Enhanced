@@ -4,6 +4,9 @@
 
 ### Changed
 
+- Minimize now hides the editor in the Windows system tray. Use the remote icon
+  to check status, restore the editor, toggle output, or quit. Closing the
+  window still exits, and output still starts off.
 - Contributor guidance now lives in `CONTRIBUTING.md`; reproducible UI evidence
   is consolidated under `docs/design/UI_QA_REPORT.md`, while environment-specific
   working instructions are kept outside the published source tree.

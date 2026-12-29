@@ -34,7 +34,7 @@ documented hardware/transport limitations, not implicit preview-release promises
 - Recent/Favorites in the Action Library.
 - Clearer invalid-drop feedback for pulse-only roller targets.
 - Combo timing diagnostics and strict-term warnings.
-- Tray status and optional auto-start.
+- Optional auto-start.
 
 ## Advanced bindings
 

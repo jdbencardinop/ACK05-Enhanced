@@ -111,9 +111,10 @@ Keymap device control derives current-layer Combo badges directly from the activ
 profile; badges are presentation-only selectors and never participate in routing.
 The Keymap's process-local visibility toggle only controls whether these selector
 controls are created; it never changes Combo definitions or resolver eligibility.
-Activating one navigates to the existing definition editor. The header's
-`Output OFF` / `Output ON` control remains an explicit facade over
-`Ack05LiveRuntime`; editor lifetime and output lifetime stay independent. A
+Activating one navigates to the existing definition editor. The header and
+the form-owned `NotifyIcon` share one `Ack05LiveRuntime`, output toggle,
+and first-use confirmation. Minimizing hides the form without stopping
+the message loop. Tray Quit calls `Close()` for draft recovery and key release. A
 horizontal `SplitContainer` keeps the editor above the scrollable action library;
 its upper panel remains stable as the window grows, while the library receives
 the extra height and also accepts direct vertical splitter adjustment.

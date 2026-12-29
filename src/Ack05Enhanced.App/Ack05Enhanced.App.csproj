@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <EmbeddedResource Include="Ack05.ico" />
     <ProjectReference Include="..\Ack05Enhanced.Core\Ack05Enhanced.Core.csproj" />
     <ProjectReference Include="..\Ack05Enhanced.Windows\Ack05Enhanced.Windows.csproj" />
   </ItemGroup>
