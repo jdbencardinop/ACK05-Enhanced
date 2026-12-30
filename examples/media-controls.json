@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 4,
+  "defaultProfileId": "media",
+  "profiles": [
+    {
+      "id": "media",
+      "name": "Media controls",
+      "layers": [
+        {
+          "index": 0,
+          "bindings": [
+            { "control": "rollerClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeUp"] } },
+            { "control": "rollerCounterClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeDown"] } },
+            { "control": "rollerPress", "action": { "kind": "keyboardChord", "keys": ["mediaPlayPause"] } },
+            { "control": "k1", "action": { "kind": "keyboardChord", "keys": ["mediaPrevious"] } },
+            { "control": "k2", "action": { "kind": "keyboardChord", "keys": ["mediaPlayPause"] } },
+            { "control": "k3", "action": { "kind": "keyboardChord", "keys": ["mediaNext"] } },
+            { "control": "k4", "action": { "kind": "keyboardChord", "keys": ["volumeMute"] } }
+          ]
+        },
+        {
+          "index": 1,
+          "bindings": []
+        }
+      ]
+    }
+  ]
+}
