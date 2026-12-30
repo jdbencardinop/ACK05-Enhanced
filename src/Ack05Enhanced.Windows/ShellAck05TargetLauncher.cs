@@ -1,11 +1,7 @@
 using System.Diagnostics;
+using Ack05Enhanced.Core;
 
 namespace Ack05Enhanced.Windows;
-
-public interface IAck05TargetLauncher
-{
-    void Open(string target);
-}
 
 public sealed class ShellAck05TargetLauncher : IAck05TargetLauncher
 {

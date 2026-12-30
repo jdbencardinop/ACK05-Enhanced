@@ -813,15 +813,45 @@ public static partial class Ack05ConfigurationValidator
             return false;
         }
 
+        string expanded;
         try
         {
-            return Path.IsPathFullyQualified(Environment.ExpandEnvironmentVariables(target));
+            expanded = Environment.ExpandEnvironmentVariables(target);
+            if (Path.IsPathFullyQualified(expanded))
+            {
+                return true;
+            }
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
         {
             return false;
         }
+
+        // Configurations are shared between hosts, so accept absolute paths of
+        // the other supported OS too; the host launcher reports unusable paths.
+        return IsWindowsFullyQualifiedPath(expanded) || IsPosixAbsolutePath(expanded);
     }
+
+    private static bool IsWindowsFullyQualifiedPath(string path)
+    {
+        if (path.Length >= 3 &&
+            char.IsAsciiLetter(path[0]) &&
+            path[1] == ':' &&
+            path[2] is '\\' or '/')
+        {
+            return true;
+        }
+
+        return path.Length >= 5 &&
+            path[0] is '\\' or '/' &&
+            path[1] is '\\' or '/' &&
+            path[2] is not ('\\' or '/');
+    }
+
+    private static bool IsPosixAbsolutePath(string path) =>
+        path.Length >= 2 &&
+        path[0] == '/' &&
+        path[1] != '/';
 
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex ProfileIdPattern();
