@@ -93,16 +93,20 @@ public sealed class Ack05LiveRuntime : IAsyncDisposable
         }
     }
 
-    public void UpdateConfiguration(Ack05Configuration configuration)
+    /// <summary>
+    /// Replaces the running configuration. Returns false when output is not running or the
+    /// configuration is unchanged, in which case active layers and held keys are kept.
+    /// </summary>
+    public bool UpdateConfiguration(Ack05Configuration configuration)
     {
         Validate(configuration);
         var sink = _sink;
         if (sink is null || !IsRunning)
         {
-            return;
+            return false;
         }
 
-        sink.UpdateConfiguration(configuration);
+        return sink.UpdateConfiguration(configuration);
     }
 
     public void CancelRadialMenu() => _sink?.CancelRadialMenu();
@@ -264,6 +268,7 @@ internal sealed class ConfiguredAck05InputSink : IAck05InputSink, IDisposable
     private Ack05ProfileSelector _profileSelector;
     private Ack05ActionEngine _engine;
     private Ack05KeymapLayerRouter _layerRouter;
+    private string _configurationJson;
     private bool _disposed;
 
     internal ConfiguredAck05InputSink(
@@ -272,6 +277,7 @@ internal sealed class ConfiguredAck05InputSink : IAck05InputSink, IDisposable
         IForegroundProcessProvider foregroundProcessProvider,
         IAck05TargetLauncher? targetLauncher)
     {
+        _configurationJson = Ack05ConfigurationJson.Serialize(configuration);
         _profileSelector = new Ack05ProfileSelector(configuration);
         var profile = _profileSelector.Select(processName: null);
         _engine = new Ack05ActionEngine(profile);
@@ -314,18 +320,38 @@ internal sealed class ConfiguredAck05InputSink : IAck05InputSink, IDisposable
         }
     }
 
-    internal void UpdateConfiguration(Ack05Configuration configuration)
+    internal bool UpdateConfiguration(Ack05Configuration configuration)
     {
+        // Editors re-apply after save-only notifications. Reloading identical content
+        // would release held keys and drop toggled layers for no change.
+        var json = Ack05ConfigurationJson.Serialize(configuration);
+        lock (_sync)
+        {
+            if (string.Equals(json, _configurationJson, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
         var selector = new Ack05ProfileSelector(configuration);
         var profile = selector.Select(_foregroundProcessProvider.GetForegroundProcessName());
 
         lock (_sync)
         {
+            // Re-check: a concurrent identical update may have applied since the first check.
+            if (string.Equals(json, _configurationJson, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
             PanicRelease();
+            _configurationJson = json;
             _profileSelector = selector;
             _engine = new Ack05ActionEngine(profile);
             _layerRouter = new Ack05KeymapLayerRouter(profile);
         }
+
+        return true;
     }
 
     internal void CancelRadialMenu()

@@ -22,6 +22,9 @@ Expected:
   profiles and validate inactive overrides without native input or output.
 - Open Target emits exactly once on Down/Pulse, emits nothing on Up/reset, and a
   simulated shell failure is reported without throwing or changing held keys.
+- A Windows-only `%NAME%` Open Target validates without that variable; the
+  Windows launcher expands it and rejects relative, POSIX, and unexpanded results.
+- Reapplying an unchanged configuration keeps toggled layers; a real edit reloads.
 
 ## Portable profiles (manual, Output OFF)
 
@@ -73,6 +76,8 @@ Expected:
    Output remains ON and subsequent keyboard bindings still produce matching Up.
 7. Run Probe without `--allow-target-launch`; confirm target events are ignored and
    reported. Repeat only with a harmless target and the explicit flag.
+8. Give K2 a Windows override of `%USERPROFILE%\Documents` and a macOS override
+   of `/Applications`. Save, open the same file on macOS, and confirm it loads.
 
 Automated schema, validation, one-shot output, shell-adapter delegation, and
 non-fatal failure checks passed on 2026-07-21. GUI steps remain manual: the local

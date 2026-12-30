@@ -79,8 +79,10 @@ dotnet build src/Ack05Enhanced.Mac -c Release
 open "src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app"
 ```
 
-If the build reports that Xcode is newer than the workload expects, add
-`-p:ValidateXcodeVersion=false`. The app opens the last configuration, or pass an
+The workload version names the Xcode it needs: `dotnet workload list` showing
+`macos 27.3.x` requires Xcode 27.3 or newer. An older Xcode fails with
+"introduced in macOS 27" errors. If the build reports that Xcode is newer than
+the workload expects, add `-p:ValidateXcodeVersion=false`. The app opens the last configuration, or pass an
 absolute path: `open -a "<path>/ACK05 Enhanced.app" --args "$PWD/examples/media-controls.json"`.
 
 - Output starts OFF. Turning it ON asks once for confirmation, then for **Input

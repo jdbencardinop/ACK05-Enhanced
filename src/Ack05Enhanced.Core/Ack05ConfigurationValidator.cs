@@ -813,6 +813,11 @@ public static partial class Ack05ConfigurationValidator
         }
     }
 
+    /// <summary>
+    /// Checks target syntax without reading this computer's environment: a shared
+    /// file may hold a Windows-only %NAME% path that must still load on macOS.
+    /// Host launchers expand variables and require an absolute result.
+    /// </summary>
     public static bool IsSupportedOpenTarget(string target)
     {
         if (target.IndexOfAny(['\0', '\r', '\n']) >= 0)
@@ -820,8 +825,7 @@ public static partial class Ack05ConfigurationValidator
             return false;
         }
 
-        if (Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        if (IsWebUrl(target))
         {
             return true;
         }
@@ -831,26 +835,16 @@ public static partial class Ack05ConfigurationValidator
             return false;
         }
 
-        string expanded;
-        try
-        {
-            expanded = Environment.ExpandEnvironmentVariables(target);
-            if (Path.IsPathFullyQualified(expanded))
-            {
-                return true;
-            }
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
-        {
-            return false;
-        }
-
-        // Configurations are shared between hosts, so accept absolute paths of
-        // the other supported OS too; the host launcher reports unusable paths.
-        return IsWindowsFullyQualifiedPath(expanded) || IsPosixAbsolutePath(expanded);
+        return IsWindowsFullyQualifiedPath(target) ||
+            IsPosixAbsolutePath(target) ||
+            LeadingEnvironmentVariable().IsMatch(target);
     }
 
-    private static bool IsWindowsFullyQualifiedPath(string path)
+    public static bool IsWebUrl(string target) =>
+        Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    public static bool IsWindowsFullyQualifiedPath(string path)
     {
         if (path.Length >= 3 &&
             char.IsAsciiLetter(path[0]) &&
@@ -873,6 +867,10 @@ public static partial class Ack05ConfigurationValidator
 
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex ProfileIdPattern();
+
+    // Windows names may contain parentheses, hyphens, dots and spaces, as in %ProgramFiles(x86)%.
+    [GeneratedRegex(@"^%[A-Za-z_][^%=\\/]*%", RegexOptions.CultureInvariant)]
+    private static partial Regex LeadingEnvironmentVariable();
 }
 
 public sealed class Ack05ConfigurationException : Exception
