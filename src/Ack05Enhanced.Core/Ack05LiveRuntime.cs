@@ -338,6 +338,12 @@ internal sealed class ConfiguredAck05InputSink : IAck05InputSink, IDisposable
 
         lock (_sync)
         {
+            // Re-check: a concurrent identical update may have applied since the first check.
+            if (string.Equals(json, _configurationJson, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
             PanicRelease();
             _configurationJson = json;
             _profileSelector = selector;

@@ -868,8 +868,8 @@ public static partial class Ack05ConfigurationValidator
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex ProfileIdPattern();
 
-    // Windows names may contain parentheses, as in %ProgramFiles(x86)%.
-    [GeneratedRegex(@"^%[A-Za-z_][A-Za-z0-9_()]*%", RegexOptions.CultureInvariant)]
+    // Windows names may contain parentheses, hyphens, dots and spaces, as in %ProgramFiles(x86)%.
+    [GeneratedRegex(@"^%[A-Za-z_][^%=\\/]*%", RegexOptions.CultureInvariant)]
     private static partial Regex LeadingEnvironmentVariable();
 }
 

@@ -168,12 +168,14 @@ internal static class PortableProfileTests
             binding.Resolve(Ack05Scope.MacOS).Target == "/Applications/Music.app", "Open Target overrides changed.");
 
         foreach (var target in new[] { "%USERPROFILE%\\Documents", "%ProgramFiles(x86)%\\App\\app.exe",
+            "%MY-TOOLS%\\app.exe", "%my.dir%\\x", "%MY VAR%\\x",
             "%HOMEDRIVE%%HOMEPATH%", @"\\server\share", @"C:\Tools", "/Applications/Music.app", "https://example.com" })
         {
             Check(Ack05ConfigurationValidator.IsSupportedOpenTarget(target), $"Rejected {target}.");
         }
 
         foreach (var target in new[] { "", "/", "Documents", @"Documents\%USERPROFILE%", "%%\\x", "%1X%\\x", "% X%\\x",
+            "%A\\B%\\x", "%A/B%\\x", "%A=B%\\x",
             "C:relative", "file:///Applications", "javascript:alert(1)", "%USERPROFILE%\\a\nb" })
         {
             Check(!Ack05ConfigurationValidator.IsSupportedOpenTarget(target), $"Accepted {target}.");
