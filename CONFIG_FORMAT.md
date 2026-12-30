@@ -186,7 +186,7 @@ This example keeps K1 as MO(1), while K2 taps B and holds Left Shift.
 | `copy`, `paste`, `cut`, `undo` | none | Keymap only: Ctrl on Windows, Command on Mac, plus C/V/X/Z respectively. |
 | `keyboardChord` | `keys` | 1-8 unique logical keys; release order is reversed. |
 | `mouseWheel` | `wheelSteps` | Integer -10..10 excluding zero. |
-| `openTarget` | `target` | Open one absolute path or HTTP/HTTPS URL through the Windows shell. |
+| `openTarget` | `target` | Open one absolute path or HTTP/HTTPS URL with the host OS. |
 | `momentaryLayer` | `targetLayer` | `MO(n)`: activate while the physical key is held. |
 | `toggleLayer` | `targetLayer` | `TG(n)`: toggle on each key-down or roller pulse. |
 | `tapToggleHoldLayer` | `targetLayer`, `tapHoldThresholdMs` | Short solo tap toggles; hold/chord is momentary. |
@@ -201,8 +201,12 @@ multi-tap `TT` semantics.
 
 `openTarget.target` is a single string of at most 2048 characters. It accepts an
 absolute local/UNC file or folder path (including an executable or `.lnk`) or an
-absolute HTTP/HTTPS URL. Existence is checked only when activated so removable
-and temporarily unavailable paths remain portable. It emits once on Down/Pulse,
+absolute HTTP/HTTPS URL. A target may also start with a `%NAME%` variable such
+as `%USERPROFILE%\Documents`. Validation checks syntax only, so a shared file
+with a Windows-only variable path still loads on macOS. Variables expand on the
+computer that opens the target; the result must be an absolute path for that OS
+or the activation fails with a notification. Existence is checked only when
+activated so removable and temporarily unavailable paths remain portable. It emits once on Down/Pulse,
 has no Up behavior, and cannot be used in a Tap & Hold Hold slot. v1 intentionally
 has no arguments, working directory, command interpreter, elevation, wait, kill,
 or multi-step sequence payload.

@@ -236,4 +236,6 @@ shell `open` verb. The macOS adapter expands `%NAME%` variables the same way,
 passes only `http`/`https` URLs or existing absolute POSIX paths to `/usr/bin/open`,
 and rejects Windows paths from shared configurations at launch time. Failures become non-fatal runtime notifications and do not
 alter connection state or the pressed-key registry. Reset never repeats or closes
-an already launched target.
+an already launched target. Configuration validation checks Open Target syntax
+only and never reads the local environment, so a portable file validates the same
+way on every OS; each adapter applies its own absolute-path rule after expansion.

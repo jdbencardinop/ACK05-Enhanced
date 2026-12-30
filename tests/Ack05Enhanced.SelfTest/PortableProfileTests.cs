@@ -153,4 +153,30 @@ internal static class PortableProfileTests
         var binding = Ack05ConfigurationJson.Deserialize(json).Profiles[0].Layers[0].Bindings[0];
         Check(binding.Resolve(Ack05Scope.MacOS).Keys![0] == Ack05KeyboardKey.LeftControl, "Rewrote literal Ctrl into Cmd.");
     }
+    internal static void OpenTargets()
+    {
+        // A Windows-only %NAME% target must not depend on the reading computer's environment.
+        const string variable = "ACK05_SELFTEST_UNSET_PROFILE";
+        var windowsTarget = $"%{variable}%\\Documents";
+        var json = Configuration
+            .Replace("""{ "kind": "keyboardChord", "keys": ["f23"] }""",
+                $$"""{ "kind": "openTarget", "target": "%{{variable}}%\\Documents" }""")
+            .Replace("""{ "kind": "disabled" }""", """{ "kind": "openTarget", "target": "/Applications/Music.app" }""");
+        Environment.SetEnvironmentVariable(variable, null);
+        var binding = FindBinding(Ack05ConfigurationJson.Deserialize(json).Profiles[0], 0, Ack05Control.K1)!;
+        Check(binding.Resolve(Ack05Scope.Windows).Target == windowsTarget &&
+            binding.Resolve(Ack05Scope.MacOS).Target == "/Applications/Music.app", "Open Target overrides changed.");
+
+        foreach (var target in new[] { "%USERPROFILE%\\Documents", "%ProgramFiles(x86)%\\App\\app.exe",
+            "%HOMEDRIVE%%HOMEPATH%", @"\\server\share", @"C:\Tools", "/Applications/Music.app", "https://example.com" })
+        {
+            Check(Ack05ConfigurationValidator.IsSupportedOpenTarget(target), $"Rejected {target}.");
+        }
+
+        foreach (var target in new[] { "", "/", "Documents", @"Documents\%USERPROFILE%", "%%\\x", "%1X%\\x", "% X%\\x",
+            "C:relative", "file:///Applications", "javascript:alert(1)", "%USERPROFILE%\\a\nb" })
+        {
+            Check(!Ack05ConfigurationValidator.IsSupportedOpenTarget(target), $"Accepted {target}.");
+        }
+    }
 }

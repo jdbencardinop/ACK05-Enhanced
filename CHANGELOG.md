@@ -51,6 +51,13 @@
 - Open Target validation accepts absolute Windows and macOS paths on either
   system, so a shared configuration loads everywhere and the self-tests pass on
   macOS. A path for the other system fails at launch with a notification.
+- Open Target validation no longer reads this computer's environment, so a
+  Windows-only `%USERPROFILE%\Documents` target no longer makes a shared profile
+  invalid on macOS. Variables expand when the target opens.
+- Saving or reapplying an unchanged configuration while Output is ON no longer
+  resets toggled layers or releases held keys.
+- The macOS app CI job builds with the Xcode version the .NET 11 macOS workload
+  targets instead of an older SDK.
 - Radial overlay rendering no longer blends antialiased edges against the
   transparency key, removing colored fringes around external labels and leaders.
 - Radial pointer placement now keeps the complete overlay inside the active

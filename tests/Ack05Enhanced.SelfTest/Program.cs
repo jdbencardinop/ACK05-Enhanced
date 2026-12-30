@@ -48,8 +48,10 @@ var tests = new (string Name, Action Run)[]
     ("platform-specific application matches", PortableProfileTests.Matches),
     ("portable editor scope, recovery and reset", PortableProfileTests.Editing),
     ("legacy v4 profile migration", PortableProfileTests.Migration),
+    ("portable Open Target validation", PortableProfileTests.OpenTargets),
     ("live runtime lifecycle", () => LiveRuntimeLifecycle().GetAwaiter().GetResult()),
     ("live runtime configuration update", () => LiveRuntimeConfigurationUpdate().GetAwaiter().GetResult()),
+    ("live runtime keeps layers on unchanged configuration", () => LiveRuntimeUnchangedConfigurationKeepsLayers().GetAwaiter().GetResult()),
     ("live runtime keymap layers", () => LiveRuntimeKeymapLayers().GetAwaiter().GetResult()),
     ("live runtime Tap & Hold timer", () => LiveRuntimeTapHoldTimer().GetAwaiter().GetResult()),
     ("live runtime Combo timer", () => LiveRuntimeComboTimer().GetAwaiter().GetResult()),
@@ -1214,6 +1216,47 @@ static async Task LiveRuntimeConfigurationUpdate()
     await runtime.StopAsync();
 }
 
+static async Task LiveRuntimeUnchangedConfigurationKeepsLayers()
+{
+    var source = new ChannelReportSource();
+    var injector = new RecordingWindowsInputInjector();
+    await using var runtime = new Ack05LiveRuntime(
+        new ScriptedReportSourceFactory(source),
+        injector,
+        new FixedForegroundProcessProvider());
+    var configuration = ToggleLiveConfiguration(Ack05KeyboardKey.A, Ack05KeyboardKey.B);
+    byte[] k1 = [0x02, 0xF0, 0x01, 0, 0, 0, 0, 0];
+    byte[] k2 = [0x02, 0xF0, 0x02, 0, 0, 0, 0, 0];
+    byte[] none = [0x02, 0xF0, 0x00, 0, 0, 0, 0, 0];
+
+    await runtime.StartAsync(configuration);
+    foreach (var report in new[] { k1, none, k2, none })
+    {
+        source.Write(report);
+    }
+
+    await WaitForEventsAsync(injector, 2);
+
+    // Saving re-applies the same object; reopening the saved file yields an equal copy.
+    var reopened = Ack05ConfigurationJson.Deserialize(Ack05ConfigurationJson.Serialize(configuration));
+    Assert(
+        !runtime.UpdateConfiguration(configuration) && !runtime.UpdateConfiguration(reopened),
+        "an unchanged configuration should not reload active output");
+    source.Write(k2);
+    source.Write(none);
+    await WaitForEventsAsync(injector, 4);
+
+    Assert(
+        runtime.UpdateConfiguration(ToggleLiveConfiguration(Ack05KeyboardKey.C, Ack05KeyboardKey.C)),
+        "an edited configuration should reload active output");
+    source.Write(k2);
+    source.Write(none);
+    await WaitForEventsAsync(injector, 6);
+
+    AssertSequence(injector.Events, "down B", "up B", "down B", "up B", "down C", "up C");
+    await runtime.StopAsync();
+}
+
 static async Task LiveRuntimeKeymapLayers()
 {
     var source = new ScriptedReportSource(
@@ -1838,6 +1881,41 @@ static Ack05Configuration KeymapLiveConfiguration() =>
                         [
                             new Ack05Binding { Control = Ack05Control.K1, Action = Ack05Action.Transparent() },
                             new Ack05Binding { Control = Ack05Control.K2, Action = Ack05Action.KeyboardChord(Ack05KeyboardKey.B) },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+
+static Ack05Configuration ToggleLiveConfiguration(Ack05KeyboardKey layer0, Ack05KeyboardKey layer1) =>
+    new()
+    {
+        DefaultProfileId = "default",
+        Profiles =
+        [
+            new Ack05Profile
+            {
+                Id = "default",
+                Name = "Default",
+                Layers =
+                [
+                    new Ack05Layer
+                    {
+                        Index = 0,
+                        Bindings =
+                        [
+                            new Ack05Binding { Control = Ack05Control.K1, Action = Ack05Action.ToggleLayer(1) },
+                            new Ack05Binding { Control = Ack05Control.K2, Action = Ack05Action.KeyboardChord(layer0) },
+                        ],
+                    },
+                    new Ack05Layer
+                    {
+                        Index = 1,
+                        Bindings =
+                        [
+                            new Ack05Binding { Control = Ack05Control.K1, Action = Ack05Action.Transparent() },
+                            new Ack05Binding { Control = Ack05Control.K2, Action = Ack05Action.KeyboardChord(layer1) },
                         ],
                     },
                 ],

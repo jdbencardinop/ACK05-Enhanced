@@ -141,8 +141,9 @@ internal sealed class LiveController : IAsyncDisposable
 
         try
         {
-            _runtime.UpdateConfiguration(document.Configuration);
-            return "Applied configuration to active output.";
+            return _runtime.UpdateConfiguration(document.Configuration)
+                ? "Applied configuration to active output."
+                : null;
         }
         catch (Exception exception)
         {
