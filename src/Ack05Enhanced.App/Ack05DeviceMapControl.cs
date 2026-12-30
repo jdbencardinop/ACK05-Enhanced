@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Ack05Enhanced.Core;
 using System.Diagnostics;
 using static Ack05Enhanced.Core.Ack05ActionFormatting;
@@ -35,6 +36,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
     internal event Action<Ack05Control>? ActionDropped;
     internal event Action<string>? ComboSelected;
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Ack05Control? SelectedControl
     {
         get => _selectedControl;
@@ -387,6 +389,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             ResizeRedraw = true;
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Rectangle DeviceFrame
         {
             get => _deviceFrame;
@@ -397,6 +400,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal (Point First, Point Second)? ComboConnector
         {
             get => _comboConnector;
@@ -470,6 +474,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             _motionTimer.Tick += (_, _) => TickMotion();
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string KeyText
         {
             get => _keyText;
@@ -485,6 +490,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string ActionText
         {
             get => _actionText;
@@ -500,6 +506,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool IsSelected
         {
             get => _isSelected;
@@ -515,6 +522,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool IsComboHighlighted
         {
             get => _isComboHighlighted;
@@ -662,9 +670,13 @@ internal sealed class Ack05DeviceMapControl : UserControl
             BackColor = Color.Transparent;
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string ComboId { get; init; } = string.Empty;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Ack05Control[] MemberControls { get; init; } = [];
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string OutputText { get; init; } = string.Empty;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string ScopeText { get; init; } = string.Empty;
 
         protected override void OnMouseEnter(EventArgs e)
@@ -742,6 +754,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
 
         internal event Action<Ack05Control>? ControlSelected;
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Ack05Control? SelectedControl
         {
             get => _selectedControl;
@@ -757,6 +770,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool IsComboHighlighted
         {
             get => _isComboHighlighted;

@@ -750,7 +750,7 @@ direct Bluetooth. Record each result as verified, inferred, or unverified.
 ```bash
 dotnet workload install macos
 dotnet build src/Ack05Enhanced.Mac -c Release
-APP="src/Ack05Enhanced.Mac/bin/Release/net10.0-macos/ACK05 Enhanced.app"
+APP="src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app"
 codesign --verify --deep --strict "$APP"
 "$APP/Contents/MacOS/ACK05 Enhanced" --snapshot keymap.png --config examples/media-controls.json
 "$APP/Contents/MacOS/ACK05 Enhanced" --snapshot dark.png --appearance dark --select RollerClockwise

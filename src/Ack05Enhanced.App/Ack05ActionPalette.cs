@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Ack05Enhanced.Core;
 using System.Drawing.Drawing2D;
 using PaletteEntry = Ack05Enhanced.Core.Ack05PaletteEntry;
@@ -344,6 +345,7 @@ internal sealed class Ack05ActionPalette : UserControl
         internal event EventHandler? DragStarted;
         internal PaletteEntry Entry { get; }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool Selected
         {
             get => _selected;
@@ -359,6 +361,7 @@ internal sealed class Ack05ActionPalette : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool Blocked
         {
             get => _blocked;

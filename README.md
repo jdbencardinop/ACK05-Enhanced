@@ -39,7 +39,7 @@ K2-K10と同様に自由に編集できます。
 ## 対応環境
 
 - Windows 10 / 11 x64
-- .NET 8 Desktop Runtime（ビルドには.NET 8 SDK）
+- .NET 11 Desktop Runtime（ビルドには.NET 11 SDK）
 - 確認済みデバイス: XPPen ACK05 `VID 28BD / PID 0202`
 
 Windowsから `FF0A:0001` vendor collectionを取得できる接続では、K1-K10、
@@ -121,11 +121,11 @@ with play/pause, next, and previous keys.
 
 ```bash
 dotnet build src/Ack05Enhanced.MacCli -c Release
-src/Ack05Enhanced.MacCli/bin/Release/net8.0/ack05 doctor
+src/Ack05Enhanced.MacCli/bin/Release/net11.0/ack05 doctor
 
 dotnet workload install macos
 dotnet build src/Ack05Enhanced.Mac -c Release
-open "src/Ack05Enhanced.Mac/bin/Release/net10.0-macos/ACK05 Enhanced.app"
+open "src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app"
 ```
 
 ## プロジェクト構成

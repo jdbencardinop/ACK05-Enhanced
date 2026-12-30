@@ -4081,7 +4081,9 @@ public sealed partial class KeymapEditorForm : Form
             return null;
         }
 
-        return Enum.Parse<Ack05Control>((string)_bindings.SelectedRows[0].Cells[0].Value);
+        return _bindings.SelectedRows[0].Cells[0].Value is string name
+            ? Enum.Parse<Ack05Control>(name)
+            : null;
     }
 
     private Ack05Action CurrentBindingAction()
@@ -4126,7 +4128,7 @@ public sealed partial class KeymapEditorForm : Form
     {
         foreach (DataGridViewRow row in _bindings.Rows)
         {
-            if ((string)row.Cells[0].Value == control.ToString())
+            if (row.Cells[0].Value is string name && name == control.ToString())
             {
                 row.Selected = true;
                 _bindings.CurrentCell = row.Cells[0];

@@ -7,7 +7,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>ack05</AssemblyName>
     <RootNamespace>Ack05Enhanced.MacCli</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>

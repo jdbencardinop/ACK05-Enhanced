@@ -158,7 +158,7 @@ rebuilds Action Palette cards.
 ### `Ack05Enhanced.Mac`
 
 The native macOS keymap editor and menu bar app, written against the .NET macOS
-AppKit bindings (`net10.0-macos`). It binds the shared `Ack05EditorDocument`,
+AppKit bindings (`net11.0-macos`). It binds the shared `Ack05EditorDocument`,
 editing helpers, action catalog, and label formatting from Core, and drives
 Output ON through `MacAck05Runtime`, so it never parses HID or posts events
 itself. Layout is frame-based custom drawing that mirrors the Instrument
@@ -179,7 +179,7 @@ action palette, and status bar, with light and dark appearances.
 
 Tap & Hold, Combos, and Radial Menus are shown read-only with their definition
 counts; their definitions are preserved on save and still run under Output ON.
-The project requires the .NET 10 macOS workload and is built by path, not
+The project requires the .NET 11 macOS workload and is built by path, not
 through `Ack05Enhanced.sln`.
 
 ### `Ack05Enhanced.SelfTest`

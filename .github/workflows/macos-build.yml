@@ -18,10 +18,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
-      - name: Set up .NET 8
+      - name: Set up .NET 11
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 11.0.x
 
       - name: Build macOS CLI
         run: dotnet build src/Ack05Enhanced.MacCli -c Release
@@ -33,10 +33,9 @@ jobs:
         run: dotnet run --project tests/Ack05Enhanced.SelfTest -c Release --no-build
 
       - name: Check native bindings without posting events
-        run: dotnet src/Ack05Enhanced.MacCli/bin/Release/net8.0/ack05.dll doctor
+        run: dotnet src/Ack05Enhanced.MacCli/bin/Release/net11.0/ack05.dll doctor
 
-  # The AppKit GUI needs .NET 10 and the macOS workload, so it is built by project path
-  # and kept out of Ack05Enhanced.sln (the Windows job builds the solution with .NET 8).
+  # Build separately so solution builds on Windows don't require the Apple workload.
   app:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -51,10 +50,10 @@ jobs:
           sudo xcode-select -s "$xcode"
           xcodebuild -version
 
-      - name: Set up .NET 10
+      - name: Set up .NET 11
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Install macOS workload
         run: dotnet workload install macos
@@ -63,14 +62,14 @@ jobs:
         run: dotnet build src/Ack05Enhanced.Mac -c Release -p:ValidateXcodeVersion=false
 
       - name: Verify bundle signature
-        run: codesign --verify --deep --strict "src/Ack05Enhanced.Mac/bin/Release/net10.0-macos/ACK05 Enhanced.app"
+        run: codesign --verify --deep --strict "src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app"
 
       # Offscreen render of the editor; never starts output. Needs a WindowServer session,
       # which hosted runners normally provide, so a failure here does not fail the build.
       - name: Render UI snapshots
         continue-on-error: true
         run: |
-          app="src/Ack05Enhanced.Mac/bin/Release/net10.0-macos/ACK05 Enhanced.app/Contents/MacOS/ACK05 Enhanced"
+          app="src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app/Contents/MacOS/ACK05 Enhanced"
           export ACK05_ENHANCED_RECOVERY_PATH="$RUNNER_TEMP/draft.json"
           "$app" --snapshot snapshots/keymap-light.png --config examples/media-controls.json --select RollerClockwise
           "$app" --snapshot snapshots/keymap-dark.png --config examples/media-controls.json --select K2 --appearance dark

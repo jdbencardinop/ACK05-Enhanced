@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 
@@ -67,8 +68,11 @@ internal static class InstrumentTheme
 
 internal sealed class InstrumentPanel : Panel
 {
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal int CornerRadius { get; set; } = 18;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Color SurfaceColor { get; set; } = InstrumentTheme.Surface;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Color BorderColor { get; set; } = InstrumentTheme.SoftBorder;
 
     internal InstrumentPanel()
@@ -188,8 +192,10 @@ internal sealed class InstrumentButton : Button
         _motionTimer.Tick += (_, _) => TickMotion();
     }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal bool Primary { get; set; }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal bool Selected
     {
         get => _selected;
@@ -323,6 +329,7 @@ internal sealed class EasedHeightPanel : Panel
         _timer.Tick += (_, _) => TickMotion();
     }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal int ExpandedHeight { get; set; } = 96;
     internal bool IsExpanded => _targetHeight > 0;
 

@@ -6,7 +6,7 @@ signed installer is not available yet.
 ## Requirements
 
 - Windows 10 or Windows 11 x64
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - An ACK05 that Windows can expose through the vendor HID collection
 
 Do not replace a driver, configure HidHide, change firmware, or re-pair the
@@ -69,14 +69,15 @@ on it.
 
 ### Keymap editor app
 
-Requirements: macOS 12 or later, the
-[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), Xcode, and the
+The .NET 11 AppKit workload requires a deployment target of macOS 14 or later.
+Use a [supported macOS version](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md), the
+[.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), Xcode, and the
 .NET macOS workload.
 
 ```bash
 dotnet workload install macos
 dotnet build src/Ack05Enhanced.Mac -c Release
-open "src/Ack05Enhanced.Mac/bin/Release/net10.0-macos/ACK05 Enhanced.app"
+open "src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app"
 ```
 
 If the build reports that Xcode is newer than the workload expects, add
@@ -101,8 +102,8 @@ absolute path: `open -a "<path>/ACK05 Enhanced.app" --args "$PWD/examples/media-
 
 #### Requirements
 
-- macOS 12 or later (Apple silicon or Intel)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- A supported macOS version for .NET 11 (Apple silicon or Intel)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - An ACK05 connected by USB-C cable (receiver and Bluetooth are unverified)
 
 #### Build and verify
@@ -111,7 +112,7 @@ absolute path: `open -a "<path>/ACK05 Enhanced.app" --args "$PWD/examples/media-
 dotnet build src/Ack05Enhanced.MacCli -c Release
 dotnet build tests/Ack05Enhanced.SelfTest -c Release
 dotnet run --project tests/Ack05Enhanced.SelfTest -c Release --no-build
-alias ack05="$PWD/src/Ack05Enhanced.MacCli/bin/Release/net8.0/ack05"
+alias ack05="$PWD/src/Ack05Enhanced.MacCli/bin/Release/net11.0/ack05"
 ack05 doctor
 ```
 
@@ -148,4 +149,3 @@ Press Ctrl+C to stop. Ctrl+C, SIGTERM, disconnect, and profile changes release
 every synthetic key that is still held. `--allow-target-launch` separately
 enables Open Target actions. Windows paths in a shared configuration fail with a
 notification on macOS; URLs work on both systems.
-
