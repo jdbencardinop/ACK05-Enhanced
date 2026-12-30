@@ -59,13 +59,23 @@ internal sealed class WorkbenchView : FlippedView
         RemoveLayer = Theme.Button("−", () => { });
         RemoveLayer.ToolTip = "Remove the last layer";
         Theme.SetAccessibilityLabel(RemoveLayer, "Remove last layer");
+        EditScope = new NSPopUpButton { Font = Theme.Body };
+        foreach (var scope in Enum.GetValues<Ack05Scope>())
+        {
+            EditScope.AddItem(scope.Label());
+        }
+        EditScope.SelectItem(0);
+        Theme.SetAccessibilityLabel(EditScope, "Editing scope");
+        EditScope.ToolTip = "Edit the shared default or a platform override. Output always uses macOS.";
+        UseShared = Theme.Button("Use shared", () => { });
+        UseShared.ToolTip = "Remove this key's override for the selected platform";
 
         _statusText.Selectable = true;
         foreach (var view in new NSView[]
                  {
                      _brand, _brandCaption, WorkspacePicker, More, Live, Undo, Redo, Revert, Save,
                      _profileLabel, Profiles, AddProfile, _layerLabel, Layers, AddLayer, RemoveLayer, _contextInfo,
-                     _statusText, _documentText,
+                     EditScope, UseShared, _statusText, _documentText,
                  })
         {
             AddSubview(view);
@@ -95,6 +105,10 @@ internal sealed class WorkbenchView : FlippedView
     internal NSButton AddLayer { get; }
 
     internal NSButton RemoveLayer { get; }
+
+    internal NSPopUpButton EditScope { get; }
+
+    internal NSButton UseShared { get; }
 
     internal string Status
     {
@@ -140,6 +154,8 @@ internal sealed class WorkbenchView : FlippedView
         WorkspacePicker.SelectedSegment = Array.IndexOf(Workspaces, name);
         var showsLayers = name is "Keymap" or "Tap & Hold" or "Combos" or "Radial Menus";
         _layerLabel.Hidden = Layers.Hidden = AddLayer.Hidden = RemoveLayer.Hidden = !showsLayers;
+        EditScope.Hidden = name is not ("Keymap" or "Profiles");
+        UseShared.Hidden = name != "Keymap";
         NeedsLayout = true;
     }
 
@@ -223,7 +239,20 @@ internal sealed class WorkbenchView : FlippedView
             x += 90;
         }
 
-        _contextInfo.Frame = new CGRect(x, y + 6, Math.Max(0, Margin + inner - x), 16);
+        if (!EditScope.Hidden)
+        {
+            EditScope.Frame = new CGRect(x, y, 116, 28);
+            x += 120;
+            if (!UseShared.Hidden)
+            {
+                UseShared.Frame = new CGRect(x, y, 112, 28);
+                x += 120;
+            }
+        }
+
+        var remaining = Math.Max(0, Margin + inner - x);
+        _contextInfo.Hidden = remaining < 180;
+        _contextInfo.Frame = new CGRect(x, y + 6, remaining, 16);
         _contextInfo.Alignment = NSTextAlignment.Right;
 
         var bodyTop = HeaderHeight + ContextHeight + 4;

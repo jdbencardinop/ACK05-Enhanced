@@ -39,8 +39,8 @@ internal sealed class ProfilesView : FlippedView
         Theme.SetAccessibilityLabel(_process, "Foreground app executable name");
         _chooseApp = Theme.Button("Choose App…", ChooseApp);
         _hint = Theme.WrappingLabel(
-            "When the frontmost app's executable matches, this profile is used. Leave it empty for " +
-            "a profile that is only used as the default. Choose App… reads the executable name from an app bundle.",
+            "The executable name follows the editing scope. Clear a Windows or macOS value to use Shared. " +
+            "Profile ID and display name always apply to both platforms.",
             Theme.Mono(11));
         _update = Theme.Button("Update profile", () => UpdateRequested?.Invoke(_id.StringValue, _name.StringValue, _process.StringValue));
         _update.KeyEquivalent = "\r";
@@ -63,11 +63,14 @@ internal sealed class ProfilesView : FlippedView
 
     internal event Action? DeleteRequested;
 
-    internal void Load(Ack05Profile profile, bool isDefault, bool canDelete)
+    internal void Load(Ack05Profile profile, bool isDefault, bool canDelete, Ack05Scope scope)
     {
         _id.StringValue = profile.Id;
         _name.StringValue = profile.Name;
-        _process.StringValue = profile.ApplicationMatch?.ProcessName ?? string.Empty;
+        var match = profile.ApplicationMatch;
+        _process.StringValue = (scope == Ack05Scope.Shared ? match?.ProcessName : match?.Overrides?.Get(scope)) ?? string.Empty;
+        _process.PlaceholderString = scope == Ack05Scope.Shared ? "Executable name" : $"Shared: {match?.ProcessName ?? "no match"}";
+        _chooseApp.Enabled = scope != Ack05Scope.Windows;
         _defaultBadge.StringValue = isDefault ? "DEFAULT PROFILE" : string.Empty;
         _delete.Enabled = canDelete;
     }

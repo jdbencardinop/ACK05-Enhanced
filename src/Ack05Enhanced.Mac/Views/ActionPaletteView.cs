@@ -104,8 +104,12 @@ internal sealed class ActionPaletteView : FlippedView
         }
     }
 
-    internal void LoadAction(Ack05Action action)
+    private bool _editingWindows;
+
+    internal void LoadAction(Ack05Action action, Ack05Scope scope)
     {
+        var changed = _editingWindows != (scope == Ack05Scope.Windows);
+        _editingWindows = scope == Ack05Scope.Windows;
         _selectedKeys.Clear();
         _exclusiveKind = null;
         if (action.Kind == Ack05ActionKind.KeyboardChord)
@@ -118,6 +122,10 @@ internal sealed class ActionPaletteView : FlippedView
         }
 
         ShowCategory(Ack05ActionCatalog.CategoryFor(action));
+        if (changed)
+        {
+            RebuildCards();
+        }
     }
 
     internal void SetKeyboardKeys(IEnumerable<Ack05KeyboardKey> keys)
@@ -204,8 +212,9 @@ internal sealed class ActionPaletteView : FlippedView
     private void RebuildCards()
     {
         var query = _search.StringValue.Trim();
-        var entries = query.Length > 0 ? MacNames.Search(query) : Ack05ActionCatalog.EntriesFor(CurrentCategory);
-        _grid.SetEntries(entries);
+        var entries = query.Length == 0 ? Ack05ActionCatalog.EntriesFor(CurrentCategory)
+            : Ack05ActionCatalog.Search(query, includeMacNames: !_editingWindows);
+        _grid.SetEntries(entries, _editingWindows);
         RefreshCardStates();
         _grid.LayoutCards(_cardScroll.ContentSize.Width);
         _grid.ScrollPoint(CGPoint.Empty);
@@ -254,7 +263,7 @@ internal sealed class ActionPaletteView : FlippedView
 
     private bool IsBlocked(Ack05PaletteEntry entry) =>
         Ack05ActionCatalog.IsBlocked(entry.Kind, Ack05ActionUsage.Binding, _pulseOnly) ||
-        (entry.Key is { } key && !Ack05Enhanced.MacOS.MacKeyCodeMap.IsSupported(key) && !_selectedKeys.Contains(key));
+        (!_editingWindows && entry.Key is { } key && !Ack05Enhanced.MacOS.MacKeyCodeMap.IsSupported(key) && !_selectedKeys.Contains(key));
 
     private void UpdateHint() =>
         _hint.StringValue = _enabled
@@ -342,7 +351,7 @@ internal sealed class CardGridView : NSView
 
     internal IReadOnlyList<PaletteCardView> Cards => _cards;
 
-    internal void SetEntries(IReadOnlyList<Ack05PaletteEntry> entries)
+    internal void SetEntries(IReadOnlyList<Ack05PaletteEntry> entries, bool windows)
     {
         foreach (var card in _cards)
         {
@@ -352,7 +361,7 @@ internal sealed class CardGridView : NSView
         _cards.Clear();
         foreach (var entry in entries)
         {
-            var card = new PaletteCardView(entry);
+            var card = new PaletteCardView(entry, windows);
             card.Clicked += () => CardClicked?.Invoke(entry);
             _cards.Add(card);
             AddSubview(card);
@@ -391,13 +400,17 @@ internal sealed class PaletteCardView : NSView, INSDraggingSource
     private bool _hovered;
     private NSTrackingArea? _tracking;
 
-    internal PaletteCardView(Ack05PaletteEntry entry)
+    internal PaletteCardView(Ack05PaletteEntry entry, bool windows)
     {
-        Entry = entry;
+        Entry = windows ? entry : entry with
+        {
+            Title = MacNames.PaletteTitle(entry),
+            Subtitle = MacNames.PaletteSubtitle(entry),
+        };
         AccessibilityElement = true;
         AccessibilityRole = entry.Key is null ? NSAccessibilityRoles.RadioButtonRole : NSAccessibilityRoles.CheckBoxRole;
-        AccessibilityLabel = MacNames.PaletteTitle(entry);
-        AccessibilityHelp = MacNames.PaletteSubtitle(entry);
+        AccessibilityLabel = Entry.Title;
+        AccessibilityHelp = Entry.Subtitle;
         UpdateAccessibilityValue();
     }
 
@@ -448,8 +461,8 @@ internal sealed class PaletteCardView : NSView, INSDraggingSource
 
         var titleColor = _blocked && !_selected ? Theme.Disabled : _selected ? Theme.OnInk : Theme.Ink;
         var subtitleColor = _blocked && !_selected ? Theme.Disabled : _selected ? Theme.OnInkMuted : Theme.Muted;
-        Theme.DrawText(MacNames.PaletteTitle(Entry), new CGRect(8, 14, Bounds.Width - 16, 26), Theme.Mono(12), titleColor);
-        Theme.DrawText(MacNames.PaletteSubtitle(Entry), new CGRect(8, 42, Bounds.Width - 16, 20), Theme.Mono(10), subtitleColor);
+        Theme.DrawText(Entry.Title, new CGRect(8, 14, Bounds.Width - 16, 26), Theme.Mono(12), titleColor);
+        Theme.DrawText(Entry.Subtitle, new CGRect(8, 42, Bounds.Width - 16, 20), Theme.Mono(10), subtitleColor);
     }
 
     public override void DrawFocusRingMask() => Theme.Rounded(Bounds.Inset(1, 1), 11).Fill();

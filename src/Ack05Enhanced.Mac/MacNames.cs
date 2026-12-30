@@ -9,23 +9,7 @@ namespace Ack05Enhanced.Mac;
 /// </summary>
 internal static class MacNames
 {
-    internal static string Key(Ack05KeyboardKey key) => key switch
-    {
-        Ack05KeyboardKey.LeftControl => "Left Control",
-        Ack05KeyboardKey.RightControl => "Right Control",
-        Ack05KeyboardKey.LeftAlt => "Left Option",
-        Ack05KeyboardKey.RightAlt => "Right Option",
-        Ack05KeyboardKey.LeftWindows => "Left Command",
-        Ack05KeyboardKey.RightWindows => "Right Command",
-        Ack05KeyboardKey.Backspace => "Delete",
-        Ack05KeyboardKey.Delete => "Forward Delete",
-        Ack05KeyboardKey.Enter => "Return",
-        Ack05KeyboardKey.Insert => "Help / Insert",
-        Ack05KeyboardKey.PrintScreen => "Print Screen (F13)",
-        Ack05KeyboardKey.ScrollLock => "Scroll Lock (F14)",
-        Ack05KeyboardKey.Pause => "Pause (F15)",
-        _ => Ack05ActionFormatting.KeyDisplayName(key),
-    };
+    internal static string Key(Ack05KeyboardKey key) => Ack05ActionFormatting.MacKeyDisplayName(key);
 
     internal static string Symbol(Ack05KeyboardKey key) => key switch
     {
@@ -91,19 +75,4 @@ internal static class MacNames
     internal static string PaletteSubtitle(Ack05PaletteEntry entry) =>
         entry.Key is { } key && !MacKeyCodeMap.IsSupported(key) ? "Not on macOS" : entry.Subtitle;
 
-    /// <summary>
-    /// Searches the shared catalog by its own names and by the macOS names shown on cards.
-    /// </summary>
-    internal static IReadOnlyList<Ack05PaletteEntry> Search(string query)
-    {
-        var trimmed = query.Trim();
-        return Ack05ActionCatalog.Categories
-            .SelectMany(Ack05ActionCatalog.EntriesFor)
-            .DistinctBy(entry => (entry.Key, entry.Kind))
-            .Where(entry =>
-                entry.Title.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ||
-                entry.Subtitle.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ||
-                PaletteTitle(entry).Contains(trimmed, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-    }
 }

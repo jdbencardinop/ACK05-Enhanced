@@ -28,6 +28,7 @@ internal sealed class EditorWindow
     private readonly LiveController _live;
     private Ack05EditorDocument _document;
     private string _workspace = "Keymap";
+    private Ack05Scope Scope => (Ack05Scope)(int)_root.EditScope.IndexOfSelectedItem;
     private string? _profileId;
     private int _layer;
     private Ack05Control _control = Ack05Control.K1;
@@ -256,8 +257,9 @@ internal sealed class EditorWindow
 
     // Snapshot support ------------------------------------------------------------------------
 
-    internal void SelectForSnapshot(Ack05Control control, int layer)
+    internal void SelectForSnapshot(Ack05Control control, int layer, Ack05Scope scope)
     {
+        _root.EditScope.SelectItem((int)scope);
         _layer = layer;
         _control = control;
         ReloadAll();
@@ -280,6 +282,20 @@ internal sealed class EditorWindow
         AddMoreItem("Open…", Open);
         AddMoreItem("Save As…", () => Save(saveAs: true));
         AddMoreItem("Validate", Validate);
+        _root.EditScope.Activated += (_, _) =>
+        {
+            ReloadAll();
+            SetStatus($"Editing {Scope.Label()}. Output always uses macOS bindings.");
+        };
+        _root.UseShared.Activated += (_, _) =>
+        {
+            if (_document.SetBinding(CurrentProfile().Id, _layer, _control, null, out var error, Scope) == Ack05EditResult.Invalid)
+            {
+                SetStatus(error!);
+                return;
+            }
+            SetStatus($"{_control} now inherits its shared action on {Scope.Label()}.");
+        };
 
         _root.Profiles.Activated += (_, _) =>
         {
@@ -432,14 +448,14 @@ internal sealed class EditorWindow
         _root.SetLayerLabels(profile.Layers.OrderBy(layer => layer.Index).Select(layer => layer.Index.ToString()).ToArray(), _layer);
         _root.AddLayer.Enabled = profile.Layers.Length < Ack05Configuration.MaximumLayerCount;
         _root.RemoveLayer.Enabled = profile.Layers.Length > Ack05Configuration.MinimumLayerCount;
-        _root.ContextInfo = profile.ApplicationMatch?.ProcessName is { } process
+        _root.ContextInfo = profile.ApplicationMatch?.ProcessFor(Scope) is { } process
             ? $"{profile.Name}  •  used when {process} is frontmost"
             : $"{profile.Name}  •  {(IsDefault(profile) ? "default profile" : "no app match")}";
 
-        _map.Load(profile, _layer);
+        _map.Load(profile, _layer, Scope);
         _map.SelectedControl = _control;
         LoadSelectedBinding();
-        _profiles.Load(profile, IsDefault(profile), configuration.Profiles.Length > 1);
+        _profiles.Load(profile, IsDefault(profile), configuration.Profiles.Length > 1, Scope);
         LoadPlaceholders(profile);
         RefreshDocumentState();
     }
@@ -486,18 +502,20 @@ internal sealed class EditorWindow
     private void LoadSelectedBinding()
     {
         var profile = CurrentProfile();
-        var action = BindingAction(profile, _layer, _control);
+        var binding = FindBinding(profile, _layer, _control);
+        var action = binding?.ActionFor(Scope) ?? DefaultActionForLayer(_layer);
+        _root.UseShared.Enabled = binding?.Overrides?.Get(Scope) is not null;
         _loading = true;
         try
         {
             _palette.Enabled = true;
             _palette.SetPulseOnly(_control is Ack05Control.RollerClockwise or Ack05Control.RollerCounterClockwise);
-            _palette.LoadAction(action);
+            _palette.LoadAction(action, Scope);
             _openTargetDraft = action.Kind == Ack05ActionKind.OpenTarget ? action : null;
             _capturedKeyOrder = action.Keys?.ToArray();
             var targetLayer = Math.Clamp(action.TargetLayer ?? Math.Min(1, profile.Layers.Length - 1), 0, profile.Layers.Length - 1);
             _inspector.Load(
-                $"Selected key  •  Layer {_layer}",
+                $"Layer {_layer}  •  {binding?.ScopeDescription(Scope) ?? Scope.Label()}",
                 ControlDisplayName(_control),
                 profile.Layers.Length,
                 inspector =>
@@ -527,7 +545,7 @@ internal sealed class EditorWindow
     {
         if (_palette.SelectedKind == Ack05ActionKind.OpenTarget && !_loading)
         {
-            var previous = BindingAction(CurrentProfile(), _layer, _control);
+            var previous = BindingAction(CurrentProfile(), _layer, _control, Scope);
             Sheets.ChooseOpenTarget(
                 _window,
                 previous.Kind == Ack05ActionKind.OpenTarget ? previous.Target : null,
@@ -536,7 +554,7 @@ internal sealed class EditorWindow
                     if (target is null)
                     {
                         _loading = true;
-                        _palette.LoadAction(previous);
+                        _palette.LoadAction(previous, Scope);
                         _loading = false;
                         UpdateEditorFields();
                         return;
@@ -569,7 +587,7 @@ internal sealed class EditorWindow
 
         var control = _control;
         var layer = _layer;
-        switch (_document.SetBinding(profile.Id, layer, control, action, out var error))
+        switch (_document.SetBinding(profile.Id, layer, control, action, out var error, Scope))
         {
             case Ack05EditResult.Applied:
                 SetStatus($"Applied {DescribeAction(action)} to Layer {layer} {ControlDisplayName(control)}.");
@@ -586,6 +604,7 @@ internal sealed class EditorWindow
 
     private Ack05Action? BuildDraftAction() => _palette.SelectedKind switch
     {
+        { } kind when kind.IsPortable() => new Ack05Action { Kind = kind },
         null => null,
         Ack05ActionKind.Disabled => Ack05Action.Disabled(),
         Ack05ActionKind.Transparent => Ack05Action.Transparent(),
@@ -620,17 +639,18 @@ internal sealed class EditorWindow
             null => "Select an action",
             Ack05ActionKind.Disabled => "Disabled",
             Ack05ActionKind.Transparent => "Transparent (fall through)",
-            Ack05ActionKind.KeyboardChord => $"Keyboard: {MacNames.FullChord(_palette.SelectedKeys)}",
+            Ack05ActionKind.KeyboardChord => $"Keyboard: {PlatformChord(_palette.SelectedKeys, Scope == Ack05Scope.Windows ? Scope : Ack05Scope.MacOS)}",
             Ack05ActionKind.MouseWheel => $"Mouse Wheel: {_inspector.WheelSteps:+#;-#;0}",
-            Ack05ActionKind.OpenTarget => DescribeAction(_openTargetDraft ?? BindingAction(CurrentProfile(), _layer, _control)),
+            Ack05ActionKind.OpenTarget => DescribeAction(_openTargetDraft ?? BindingAction(CurrentProfile(), _layer, _control, Scope)),
             Ack05ActionKind.MomentaryLayer => $"MO({target})",
             Ack05ActionKind.ToggleLayer => $"TG({target})",
             Ack05ActionKind.TapToggleHoldLayer => $"Tap/Hold Layer {target} · {_inspector.ThresholdMs} ms",
-            Ack05ActionKind.TapHold => MacNames.Full(BindingAction(CurrentProfile(), _layer, _control), CurrentProfile()),
+            Ack05ActionKind.TapHold => MacNames.Full(BindingAction(CurrentProfile(), _layer, _control, Scope), CurrentProfile()),
             var other => other.ToString(),
         };
         var hint = kind switch
         {
+            { } portable when portable.IsPortable() => "Uses Ctrl on Windows and Command on macOS.",
             Ack05ActionKind.MomentaryLayer => $"Layer {target} is active while {title} is held.",
             Ack05ActionKind.ToggleLayer => $"Each press toggles Layer {target} on or off.",
             Ack05ActionKind.TapToggleHoldLayer => $"Tap toggles Layer {target}; hold uses it momentarily.",
@@ -650,7 +670,7 @@ internal sealed class EditorWindow
     private void UpdateProfileCommand(string id, string name, string process)
     {
         var profile = CurrentProfile();
-        var updated = UpdateProfileFields(_document.Configuration, profile, id, name, process);
+        var updated = UpdateProfileFields(_document.Configuration, profile, id, name, process, Scope);
         var newId = id.Trim();
         var previousId = _profileId;
         _profileId = newId;

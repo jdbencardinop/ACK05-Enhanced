@@ -11,6 +11,7 @@ internal sealed record SnapshotOptions(
     bool Dark,
     string Workspace,
     Ack05Control Control,
+    Ack05Scope Scope,
     int Layer,
     string? ConfigPath,
     double Width,
@@ -18,7 +19,7 @@ internal sealed record SnapshotOptions(
 {
     internal const string Usage =
         "usage: ACK05 Enhanced --snapshot <out.png> [--appearance light|dark] [--workspace Keymap|\"Tap & Hold\"|Combos|\"Radial Menus\"|Profiles] " +
-        "[--select K1..K10|RollerClockwise|RollerCounterClockwise|RollerPress] [--layer N] [--config file.json] [--size 1280x840]";
+        "[--select K1..K10|RollerClockwise|RollerCounterClockwise|RollerPress] [--scope shared|windows|macos] [--layer N] [--config file.json] [--size 1280x840]";
 
     /// <summary>Returns true for a valid snapshot request; sets <paramref name="error"/> for a malformed one.</summary>
     internal static bool TryParse(string[] args, out SnapshotOptions? options, out string? error)
@@ -57,6 +58,11 @@ internal sealed record SnapshotOptions(
             return false;
         }
 
+        if (!Enum.TryParse<Ack05Scope>(Value("--scope") ?? "shared", true, out var scope) || !Enum.IsDefined(scope))
+        {
+            error = $"Invalid editing scope.\n{Usage}";
+            return false;
+        }
         var layer = int.TryParse(Value("--layer"), out var parsedLayer) ? parsedLayer : 0;
         var (width, height) = (1280.0, 840.0);
         if (Value("--size") is { } size)
@@ -74,6 +80,7 @@ internal sealed record SnapshotOptions(
             string.Equals(Value("--appearance"), "dark", StringComparison.OrdinalIgnoreCase),
             workspace,
             control,
+            scope,
             layer,
             Value("--config") is { } config ? CommandLinePath.Resolve(config) : null,
             width,
@@ -101,7 +108,7 @@ internal static class Snapshot
             window.Appearance = NSAppearance.GetAppearance(options.Dark ? NSAppearance.NameDarkAqua : NSAppearance.NameAqua);
             window.SetContentSize(new CGSize(options.Width, options.Height));
             editor.ShowWorkspace(options.Workspace);
-            editor.SelectForSnapshot(options.Control, options.Layer);
+            editor.SelectForSnapshot(options.Control, options.Layer, options.Scope);
             editor.SetStatus("Snapshot preview. Output is off.");
 
             var root = editor.RootView;

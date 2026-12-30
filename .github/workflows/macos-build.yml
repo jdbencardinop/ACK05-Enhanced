@@ -35,6 +35,9 @@ jobs:
       - name: Check native bindings without posting events
         run: dotnet src/Ack05Enhanced.MacCli/bin/Release/net11.0/ack05.dll doctor
 
+      - name: Validate portable keymap
+        run: dotnet src/Ack05Enhanced.MacCli/bin/Release/net11.0/ack05.dll validate-config examples/portable-controls.json
+
   # Build separately so solution builds on Windows don't require the Apple workload.
   app:
     runs-on: macos-latest
@@ -73,6 +76,8 @@ jobs:
           export ACK05_ENHANCED_RECOVERY_PATH="$RUNNER_TEMP/draft.json"
           "$app" --snapshot snapshots/keymap-light.png --config examples/media-controls.json --select RollerClockwise
           "$app" --snapshot snapshots/keymap-dark.png --config examples/media-controls.json --select K2 --appearance dark
+          "$app" --snapshot snapshots/windows.png --config examples/portable-controls.json --select K7 --scope windows
+          "$app" --snapshot snapshots/macos.png --config examples/portable-controls.json --select K7 --scope macos
 
       - name: Upload UI snapshots
         if: always()

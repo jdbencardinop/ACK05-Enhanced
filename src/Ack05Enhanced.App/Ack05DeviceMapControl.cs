@@ -55,22 +55,26 @@ internal sealed class Ack05DeviceMapControl : UserControl
     internal void LoadMap(
         Ack05Profile profile,
         int layerIndex,
-        bool showCombos = false)
+        bool showCombos = false,
+        Ack05Scope scope = Ack05Scope.Shared)
     {
         var layer = profile.Layers.Single(item => item.Index == layerIndex);
+        Ack05Action ActionFor(Ack05Control control) =>
+            layer.Bindings.SingleOrDefault(binding => binding.Control == control)?.ActionFor(scope)
+                ?? Ack05ConfigurationEditing.DefaultActionForLayer(layerIndex);
         _layerLabel.Text = $"ACK05  •  Layer {layerIndex}";
 
         foreach (var pair in _buttons)
         {
-            var action = ActionFor(layer, pair.Key);
-            pair.Value.ActionText = CompactAction(action, profile);
-            _toolTip.SetToolTip(pair.Value, $"{pair.Key}: {FullAction(action, profile)}");
+            var action = ActionFor(pair.Key);
+            pair.Value.ActionText = CompactAction(action, profile, keys => PlatformCompactChord(keys, scope));
+            _toolTip.SetToolTip(pair.Value, $"{pair.Key}: {FullAction(action, profile, keys => PlatformChord(keys, scope))}");
         }
 
         _roller.LoadActions(
-            ActionFor(layer, Ack05Control.RollerCounterClockwise),
-            ActionFor(layer, Ack05Control.RollerClockwise),
-            ActionFor(layer, Ack05Control.RollerPress));
+            ActionFor(Ack05Control.RollerCounterClockwise),
+            ActionFor(Ack05Control.RollerClockwise),
+            ActionFor(Ack05Control.RollerPress), scope);
         LoadComboBadges(profile, layerIndex, showCombos);
         UpdateSelection();
     }
@@ -372,10 +376,6 @@ internal sealed class Ack05DeviceMapControl : UserControl
 
         _roller.SelectedControl = _selectedControl;
     }
-
-    private static Ack05Action ActionFor(Ack05Layer layer, Ack05Control control) =>
-        layer.Bindings.SingleOrDefault(binding => binding.Control == control)?.Action
-            ?? Ack05Action.Disabled();
 
     private sealed class Ack05DeviceSurface : Panel
     {
@@ -730,6 +730,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
         private Ack05Action _counterClockwise = Ack05Action.Disabled();
         private Ack05Action _clockwise = Ack05Action.Disabled();
         private Ack05Action _press = Ack05Action.Disabled();
+        private Ack05Scope _scope;
         private Ack05Control? _selectedControl;
         private bool _isComboHighlighted;
 
@@ -799,8 +800,10 @@ internal sealed class Ack05DeviceMapControl : UserControl
         internal void LoadActions(
             Ack05Action counterClockwise,
             Ack05Action clockwise,
-            Ack05Action press)
+            Ack05Action press,
+            Ack05Scope scope)
         {
+            _scope = scope;
             _counterClockwise = counterClockwise;
             _clockwise = clockwise;
             _press = press;
@@ -893,7 +896,8 @@ internal sealed class Ack05DeviceMapControl : UserControl
                 Math.Clamp(inner.Height / 8F, 7F, 9F),
                 FontStyle.Bold,
                 GraphicsUnit.Pixel);
-            var pressText = CompactAction(_press);
+            string Label(Ack05Action action) => CompactAction(action, chord: keys => PlatformCompactChord(keys, _scope));
+            var pressText = Label(_press);
             TextRenderer.DrawText(
                 e.Graphics,
                 _press.Kind == Ack05ActionKind.Disabled ? "PRESS" : pressText,
@@ -906,13 +910,13 @@ internal sealed class Ack05DeviceMapControl : UserControl
                 e.Graphics,
                 new Rectangle(circle.Left + circle.Width / 12, circle.Bottom - circle.Height / 4, circle.Width * 5 / 12, circle.Height / 6),
                 "CCW",
-                CompactAction(_counterClockwise),
+                Label(_counterClockwise),
                 _selectedControl == Ack05Control.RollerCounterClockwise);
             DrawDirection(
                 e.Graphics,
                 new Rectangle(circle.Left + circle.Width / 2, circle.Bottom - circle.Height / 4, circle.Width * 5 / 12, circle.Height / 6),
                 "CW",
-                CompactAction(_clockwise),
+                Label(_clockwise),
                 _selectedControl == Ack05Control.RollerClockwise);
 
             if (Focused && ShowFocusCues)

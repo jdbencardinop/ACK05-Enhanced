@@ -82,14 +82,17 @@ internal sealed class DeviceMapView : NSView
         }
     }
 
-    internal void Load(Ack05Profile profile, int layerIndex)
+    private Ack05Scope _scope;
+
+    internal void Load(Ack05Profile profile, int layerIndex, Ack05Scope scope)
     {
+        _scope = scope;
         _profile = profile;
         _layerIndex = layerIndex;
         _actions.Clear();
         foreach (var control in Ack05ConfigurationEditing.BindingControls)
         {
-            _actions[control] = Ack05ConfigurationEditing.BindingAction(profile, layerIndex, control);
+            _actions[control] = Ack05ConfigurationEditing.BindingAction(profile, layerIndex, control, scope);
         }
 
         UpdateAccessibility();
@@ -444,6 +447,10 @@ internal sealed class DeviceMapView : NSView
     private Ack05Action ActionFor(Ack05Control control) =>
         _actions.TryGetValue(control, out var action) ? action : Ack05Action.Disabled();
 
+    private string Compact(Ack05Action action) => _scope == Ack05Scope.Windows
+        ? Ack05ActionFormatting.CompactAction(action, _profile, keys => Ack05ActionFormatting.PlatformCompactChord(keys, _scope))
+        : MacNames.Compact(action, _profile);
+
     private void DrawKey(Ack05Control control, CGRect rect)
     {
         var bounds = rect.Inset(2, 2);
@@ -464,7 +471,7 @@ internal sealed class DeviceMapView : NSView
             Theme.Mono((nfloat)keySize),
             selected ? Theme.OnInk : Theme.Ink);
         Theme.DrawText(
-            MacNames.Compact(ActionFor(control), _profile),
+            Compact(ActionFor(control)),
             new CGRect(rect.X + 3, rect.Y + (rect.Height * 0.58f), rect.Width - 6, rect.Height * 0.30f),
             Theme.Mono((nfloat)actionSize, bold: true),
             selected ? Theme.OnInkMuted : Theme.Muted);
@@ -499,7 +506,7 @@ internal sealed class DeviceMapView : NSView
 
         var press = ActionFor(Ack05Control.RollerPress);
         Theme.DrawText(
-            press.Kind == Ack05ActionKind.Disabled ? "PRESS" : MacNames.Compact(press, _profile),
+            press.Kind == Ack05ActionKind.Disabled ? "PRESS" : Compact(press),
             inner.Inset(4, 0),
             Theme.Mono((nfloat)Math.Clamp(inner.Height / 7, 9, 12), bold: true),
             Theme.Ink);
@@ -521,7 +528,7 @@ internal sealed class DeviceMapView : NSView
             Theme.FillStroke(bounds, radius, Theme.KeyHover, Theme.Border, 1);
         }
 
-        var action = MacNames.Compact(ActionFor(control), _profile);
+        var action = Compact(ActionFor(control));
         Theme.DrawText(
             action == "—" ? direction : $"{direction} {action}",
             bounds.Inset(4, 0),
@@ -533,7 +540,10 @@ internal sealed class DeviceMapView : NSView
     {
         foreach (var (control, element) in _elements)
         {
-            element.AccessibilityLabel = $"{Ack05ActionFormatting.ControlDisplayName(control)}: {MacNames.Full(ActionFor(control), _profile)}";
+            var label = _scope == Ack05Scope.Windows
+                ? Ack05ActionFormatting.FullAction(ActionFor(control), _profile, keys => Ack05ActionFormatting.PlatformChord(keys, _scope))
+                : MacNames.Full(ActionFor(control), _profile);
+            element.AccessibilityLabel = $"{Ack05ActionFormatting.ControlDisplayName(control)}: {label}";
             element.AccessibilitySelected = _selected == control;
             element.AccessibilityFrameInParentSpace = TargetRect(control) ?? CGRect.Empty;
         }

@@ -22,6 +22,7 @@ internal sealed class Ack05ActionPalette : UserControl
     private readonly List<PaletteCard> _visibleCards = new();
     private Ack05ActionKind? _exclusiveKind;
     private bool _pulseOnly;
+    private bool _macLabels;
     private Usage _usage;
     private bool _loading;
 
@@ -110,6 +111,15 @@ internal sealed class Ack05ActionPalette : UserControl
             .ToArray();
 
     internal bool HasExclusiveSelection => _exclusiveKind is not null;
+
+    internal void SetScope(Ack05Scope scope)
+    {
+        if (_macLabels != (scope == Ack05Scope.MacOS))
+        {
+            _macLabels = scope == Ack05Scope.MacOS;
+            RebuildCards();
+        }
+    }
 
     internal void LoadAction(Ack05Action action)
     {
@@ -223,12 +233,14 @@ internal sealed class Ack05ActionPalette : UserControl
             _cards.Controls.Clear();
             var query = _search.Text.Trim();
             var entries = query.Length > 0
-                ? Ack05ActionCatalog.Search(query)
+                ? Ack05ActionCatalog.Search(query, _macLabels)
                 : Ack05ActionCatalog.EntriesFor(_categories.SelectedItem as string ?? Ack05ActionCatalog.CommonCategory);
 
             foreach (var entry in entries)
             {
-                var card = new PaletteCard(entry)
+                var display = _macLabels && entry.Key is { } key
+                    ? entry with { Title = Ack05ActionFormatting.MacKeyDisplayName(key) } : entry;
+                var card = new PaletteCard(display)
                 {
                     Selected = IsSelected(entry),
                     Blocked = !Enabled || IsBlocked(entry),
