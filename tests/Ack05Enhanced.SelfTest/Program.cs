@@ -40,8 +40,8 @@ var tests = new (string Name, Action Run)[]
     ("layer action validation", LayerActionValidation),
     ("action engine chord lifecycle", ActionEngineChordLifecycle),
     ("action engine pulse and reset", ActionEnginePulseAndReset),
-    ("SendInput safety registry", SendInputSafetyRegistry),
-    ("SendInput best-effort panic release", SendInputBestEffortPanicRelease),
+    ("synthetic output safety registry", SendInputSafetyRegistry),
+    ("synthetic output best-effort panic release", SendInputBestEffortPanicRelease),
     ("application profile selection", ApplicationProfileSelection),
     ("live runtime lifecycle", () => LiveRuntimeLifecycle().GetAwaiter().GetResult()),
     ("live runtime configuration update", () => LiveRuntimeConfigurationUpdate().GetAwaiter().GetResult()),
@@ -788,7 +788,7 @@ static void OpenTargetConfigurationAndOutput()
 
     var injector = new RecordingWindowsInputInjector();
     var launcher = new RecordingTargetLauncher();
-    using var output = new SendInputAck05Output(injector, launcher);
+    using var output = new Ack05SyntheticOutput(injector, launcher);
     output.Apply(Ack05OutputEvent.OpenTarget(target));
     Assert(launcher.Targets.SequenceEqual([target]),
         "Windows output should delegate Open Target once");
@@ -1062,7 +1062,7 @@ static void ActionEnginePulseAndReset()
 static void SendInputSafetyRegistry()
 {
     var injector = new RecordingWindowsInputInjector();
-    using var output = new SendInputAck05Output(injector);
+    using var output = new Ack05SyntheticOutput(injector);
 
     output.Apply(Ack05OutputEvent.KeyDown(Ack05KeyboardKey.LeftControl));
     output.Apply(Ack05OutputEvent.KeyDown(Ack05KeyboardKey.A));
@@ -1084,7 +1084,7 @@ static void SendInputSafetyRegistry()
 static void SendInputBestEffortPanicRelease()
 {
     var injector = new RecordingWindowsInputInjector();
-    using var output = new SendInputAck05Output(injector);
+    using var output = new Ack05SyntheticOutput(injector);
     output.Apply(Ack05OutputEvent.KeyDown(Ack05KeyboardKey.LeftControl));
     output.Apply(Ack05OutputEvent.KeyDown(Ack05KeyboardKey.A));
 
@@ -2080,7 +2080,7 @@ sealed class RecordingInputSink : IAck05InputSink
     }
 }
 
-sealed class RecordingWindowsInputInjector : IAck05WindowsInputInjector
+sealed class RecordingWindowsInputInjector : IAck05InputInjector
 {
     internal List<string> Events { get; } = new();
 

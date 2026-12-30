@@ -1,6 +1,4 @@
-using Ack05Enhanced.Core;
-
-namespace Ack05Enhanced.Windows;
+namespace Ack05Enhanced.Core;
 
 public enum Ack05LiveState
 {
@@ -14,13 +12,17 @@ public readonly record struct Ack05LiveStatus(
     Ack05LiveState State,
     string? Message = null);
 
+/// <summary>
+/// OS-neutral Output ON runtime. Hosts supply the HID transport, input
+/// injector, foreground process lookup, and optional target launcher.
+/// </summary>
 public sealed class Ack05LiveRuntime : IAsyncDisposable
 {
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly IAck05ReportSourceFactory _sourceFactory;
-    private readonly IAck05WindowsInputInjector _inputInjector;
+    private readonly IAck05InputInjector _inputInjector;
     private readonly IForegroundProcessProvider _foregroundProcessProvider;
-    private readonly IAck05TargetLauncher _targetLauncher;
+    private readonly IAck05TargetLauncher? _targetLauncher;
     private CancellationTokenSource? _cancellation;
     private ConfiguredAck05InputSink? _sink;
     private Task? _runTask;
@@ -29,38 +31,20 @@ public sealed class Ack05LiveRuntime : IAsyncDisposable
     public event Action<string>? Notification;
     public event Action<Ack05RadialMenuState>? RadialMenuChanged;
 
-    public Ack05LiveRuntime()
-        : this(
-            new HidAck05ReportSourceFactory(enableBitmask: true),
-            new User32WindowsInputInjector(),
-            new WindowsForegroundProcessProvider(),
-            new ShellAck05TargetLauncher())
-    {
-    }
-
+    /// <param name="targetLauncher">
+    /// Null disables Open Target; each attempt then raises <see cref="Notification"/>.
+    /// </param>
     public Ack05LiveRuntime(
         IAck05ReportSourceFactory sourceFactory,
-        IAck05WindowsInputInjector inputInjector,
-        IForegroundProcessProvider foregroundProcessProvider)
-        : this(
-            sourceFactory,
-            inputInjector,
-            foregroundProcessProvider,
-            new ShellAck05TargetLauncher())
-    {
-    }
-
-    public Ack05LiveRuntime(
-        IAck05ReportSourceFactory sourceFactory,
-        IAck05WindowsInputInjector inputInjector,
+        IAck05InputInjector inputInjector,
         IForegroundProcessProvider foregroundProcessProvider,
-        IAck05TargetLauncher targetLauncher)
+        IAck05TargetLauncher? targetLauncher = null)
     {
         _sourceFactory = sourceFactory ?? throw new ArgumentNullException(nameof(sourceFactory));
         _inputInjector = inputInjector ?? throw new ArgumentNullException(nameof(inputInjector));
         _foregroundProcessProvider = foregroundProcessProvider ??
             throw new ArgumentNullException(nameof(foregroundProcessProvider));
-        _targetLauncher = targetLauncher ?? throw new ArgumentNullException(nameof(targetLauncher));
+        _targetLauncher = targetLauncher;
     }
 
     public bool IsActive => _runTask is not null;
@@ -275,7 +259,7 @@ public sealed class Ack05LiveRuntime : IAsyncDisposable
 internal sealed class ConfiguredAck05InputSink : IAck05InputSink, IDisposable
 {
     private readonly IForegroundProcessProvider _foregroundProcessProvider;
-    private readonly SendInputAck05Output _output;
+    private readonly Ack05SyntheticOutput _output;
     private readonly object _sync = new();
     private Ack05ProfileSelector _profileSelector;
     private Ack05ActionEngine _engine;
@@ -284,15 +268,15 @@ internal sealed class ConfiguredAck05InputSink : IAck05InputSink, IDisposable
 
     internal ConfiguredAck05InputSink(
         Ack05Configuration configuration,
-        IAck05WindowsInputInjector inputInjector,
+        IAck05InputInjector inputInjector,
         IForegroundProcessProvider foregroundProcessProvider,
-        IAck05TargetLauncher targetLauncher)
+        IAck05TargetLauncher? targetLauncher)
     {
         _profileSelector = new Ack05ProfileSelector(configuration);
         var profile = _profileSelector.Select(processName: null);
         _engine = new Ack05ActionEngine(profile);
         _layerRouter = new Ack05KeymapLayerRouter(profile);
-        _output = new SendInputAck05Output(inputInjector, targetLauncher);
+        _output = new Ack05SyntheticOutput(inputInjector, targetLauncher);
         _output.TargetLaunchFailed += message => TargetLaunchFailed?.Invoke(message);
         _foregroundProcessProvider = foregroundProcessProvider;
     }

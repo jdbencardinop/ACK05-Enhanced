@@ -4,7 +4,7 @@ using Ack05Enhanced.Core;
 
 namespace Ack05Enhanced.Windows;
 
-public sealed class User32WindowsInputInjector : IAck05WindowsInputInjector
+public sealed class User32WindowsInputInjector : IAck05InputInjector
 {
     private const uint InputMouse = 0;
     private const uint InputKeyboard = 1;

@@ -44,7 +44,7 @@ public sealed partial class KeymapEditorForm : Form
     private readonly Label _status = new();
     private readonly Button _save = new();
     private readonly InstrumentButton _live = new();
-    private readonly Ack05LiveRuntime _liveRuntime = new();
+    private readonly Ack05LiveRuntime _liveRuntime = WindowsAck05Runtime.Create();
     private readonly RadialMenuOverlayForm _radialOverlay = new();
     private readonly Label _selectedKeyTitle = new();
     private readonly Label _selectedKeyCaption = new();
