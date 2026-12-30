@@ -1,0 +1,36 @@
+name: macOS build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-self-test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build macOS CLI
+        run: dotnet build src/Ack05Enhanced.MacCli -c Release
+
+      - name: Build self-tests
+        run: dotnet build tests/Ack05Enhanced.SelfTest -c Release
+
+      - name: Run deterministic self-tests
+        run: dotnet run --project tests/Ack05Enhanced.SelfTest -c Release --no-build
+
+      - name: Check native bindings without posting events
+        run: dotnet src/Ack05Enhanced.MacCli/bin/Release/net8.0/ack05.dll doctor
