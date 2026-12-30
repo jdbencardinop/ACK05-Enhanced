@@ -48,6 +48,13 @@ var tests = new (string Name, Action Run)[]
     ("live runtime keymap layers", () => LiveRuntimeKeymapLayers().GetAwaiter().GetResult()),
     ("live runtime Tap & Hold timer", () => LiveRuntimeTapHoldTimer().GetAwaiter().GetResult()),
     ("live runtime Combo timer", () => LiveRuntimeComboTimer().GetAwaiter().GetResult()),
+    ("macOS key map coverage", MacOSTests.KeyMapCoverage),
+    ("macOS modifier flags", MacOSTests.ModifierFlags),
+    ("macOS media key encoding", MacOSTests.MediaKeyEncoding),
+    ("macOS raw mode command", MacOSTests.RawModeCommand),
+    ("macOS Open Target launcher", MacOSTests.OpenTargetLauncher),
+    ("macOS unsupported key detection", MacOSTests.UnsupportedKeyDetection),
+    ("macOS native bindings (macOS only)", MacOSTests.NativeBindings),
 };
 
 var failed = 0;

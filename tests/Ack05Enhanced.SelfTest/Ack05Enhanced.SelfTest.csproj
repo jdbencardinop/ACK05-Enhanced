@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ack05Enhanced.Core\Ack05Enhanced.Core.csproj" />
     <ProjectReference Include="..\..\src\Ack05Enhanced.Windows\Ack05Enhanced.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Ack05Enhanced.MacOS\Ack05Enhanced.MacOS.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
