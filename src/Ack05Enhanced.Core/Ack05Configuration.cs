@@ -5,7 +5,7 @@ namespace Ack05Enhanced.Core;
 
 public sealed class Ack05Configuration
 {
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
     public const int MinimumLayerCount = 2;
     public const int DefaultLayerCount = 4;
     public const int MaximumLayerCount = 8;
@@ -254,6 +254,10 @@ public sealed class Ack05ApplicationMatch
     /// </summary>
     public string? ProcessName { get; init; }
 
+    public Ack05Overrides<string>? Overrides { get; init; }
+
+    public string? ProcessFor(Ack05Scope scope) => Overrides?.Get(scope) ?? ProcessName;
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; init; }
 }
@@ -268,11 +272,25 @@ public sealed class Ack05Layer
     public Dictionary<string, JsonElement>? ExtensionData { get; init; }
 }
 
-public sealed class Ack05Binding
+public sealed record Ack05Binding
 {
     public Ack05Control Control { get; init; }
 
     public Ack05Action Action { get; init; } = Ack05Action.Disabled();
+
+    public Ack05Overrides<Ack05Action>? Overrides { get; init; }
+
+    public Ack05Action ActionFor(Ack05Scope scope) => Overrides?.Get(scope) ?? Action;
+
+    public string ScopeDescription(Ack05Scope scope) =>
+        scope == Ack05Scope.Shared
+            ? Overrides is { Windows: not null } or { MacOS: not null } ? "Shared + overrides" : "Shared"
+            : $"{scope.Label()} {(Overrides?.Get(scope) is null ? "inherited" : "override")}";
+
+    public bool AnyAction(Func<Ack05Action, bool> match) =>
+        (Action is not null && match(Action)) ||
+        (Overrides?.Windows is { } windows && match(windows)) ||
+        (Overrides?.MacOS is { } mac && match(mac));
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; init; }

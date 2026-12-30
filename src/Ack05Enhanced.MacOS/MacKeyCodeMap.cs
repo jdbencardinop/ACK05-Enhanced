@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Ack05Enhanced.Core;
 
 namespace Ack05Enhanced.MacOS;
@@ -184,48 +183,15 @@ public static class MacKeyCodeMap
     public static IReadOnlyList<Ack05KeyboardKey> FindUnsupportedKeys(Ack05Configuration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        using var document = JsonDocument.Parse(Ack05ConfigurationJson.Serialize(configuration));
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        CollectKeyNames(document.RootElement, used);
-        return Enum.GetValues<Ack05KeyboardKey>()
-            .Where(key => !IsSupported(key) && used.Contains(key.ToString()))
-            .ToArray();
-    }
-
-    private static void CollectKeyNames(JsonElement element, HashSet<string> keys)
-    {
-        switch (element.ValueKind)
-        {
-            case JsonValueKind.Object:
-                foreach (var property in element.EnumerateObject())
-                {
-                    if (property.NameEquals("keys") &&
-                        property.Value.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var item in property.Value.EnumerateArray())
-                        {
-                            if (item.ValueKind == JsonValueKind.String &&
-                                item.GetString() is { } name)
-                            {
-                                keys.Add(name);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        CollectKeyNames(property.Value, keys);
-                    }
-                }
-
-                break;
-            case JsonValueKind.Array:
-                foreach (var item in element.EnumerateArray())
-                {
-                    CollectKeyNames(item, keys);
-                }
-
-                break;
-        }
+        Ack05ConfigurationValidator.ValidateOrThrow(configuration);
+        return configuration.Profiles.SelectMany(profile =>
+                profile.Layers.SelectMany(layer => layer.Bindings.Select(binding => binding.Resolve(Ack05Scope.MacOS)))
+                    .Concat(profile.TapHolds.SelectMany(def => new[] { def.OnTap, def.OnHold }))
+                    .Concat(profile.Combos.Select(combo => combo.Action))
+                    .Concat(profile.RadialMenus.SelectMany(menu => menu.Segments.Select(segment => segment.Action))))
+            .SelectMany(action => action.Keys ?? [])
+            .Where(key => !IsSupported(key))
+            .Distinct().Order().ToArray();
     }
 
     private static MacKeyMapping Unsupported => new(MacKeyKind.Unsupported);

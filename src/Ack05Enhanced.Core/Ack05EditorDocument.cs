@@ -110,8 +110,9 @@ public sealed class Ack05EditorDocument
         string profileId,
         int layerIndex,
         Ack05Control control,
-        Ack05Action action,
-        out string? error)
+        Ack05Action? action,
+        out string? error,
+        Ack05Scope scope = Ack05Scope.Shared)
     {
         if (FindProfile(profileId) is not { } profile)
         {
@@ -119,7 +120,13 @@ public sealed class Ack05EditorDocument
             return Ack05EditResult.Invalid;
         }
 
-        var updated = Ack05ConfigurationEditing.ReplaceBinding(profile, layerIndex, control, action);
+        if (scope == Ack05Scope.Shared && action is null)
+        {
+            error = "Only platform overrides can be cleared.";
+            return Ack05EditResult.Invalid;
+        }
+
+        var updated = Ack05ConfigurationEditing.ReplaceBinding(profile, layerIndex, control, action, scope);
         return Apply(Ack05ConfigurationEditing.ReplaceProfile(Configuration, profile, updated), out error);
     }
 

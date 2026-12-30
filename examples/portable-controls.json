@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 5,
+  "defaultProfileId": "everyday",
+  "profiles": [
+    {
+      "id": "everyday",
+      "name": "Everyday controls",
+      "layers": [
+        {
+          "index": 0,
+          "bindings": [
+            { "control": "rollerClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeUp"] } },
+            { "control": "rollerCounterClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeDown"] } },
+            { "control": "rollerPress", "action": { "kind": "keyboardChord", "keys": ["mediaPlayPause"] } },
+            { "control": "k1", "action": { "kind": "keyboardChord", "keys": ["mediaPrevious"] } },
+            { "control": "k2", "action": { "kind": "keyboardChord", "keys": ["mediaPlayPause"] } },
+            { "control": "k3", "action": { "kind": "keyboardChord", "keys": ["mediaNext"] } },
+            { "control": "k4", "action": { "kind": "keyboardChord", "keys": ["volumeMute"] } },
+            { "control": "k5", "action": { "kind": "copy" } },
+            { "control": "k6", "action": { "kind": "paste" } },
+            {
+              "control": "k7",
+              "action": { "kind": "disabled" },
+              "overrides": {
+                "windows": { "kind": "keyboardChord", "keys": ["leftWindows", "space"] },
+                "macos": { "kind": "keyboardChord", "keys": ["leftControl", "space"] }
+              }
+            },
+            { "control": "k8", "action": { "kind": "undo" } },
+            { "control": "k9", "action": { "kind": "cut" } }
+          ]
+        },
+        { "index": 1, "bindings": [] }
+      ]
+    }
+  ]
+}

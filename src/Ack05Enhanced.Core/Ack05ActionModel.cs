@@ -14,6 +14,10 @@ public enum Ack05ActionKind
     ToggleLayer,
     TapToggleHoldLayer,
     TapHold,
+    Copy,
+    Paste,
+    Cut,
+    Undo,
 }
 
 public sealed class Ack05Action

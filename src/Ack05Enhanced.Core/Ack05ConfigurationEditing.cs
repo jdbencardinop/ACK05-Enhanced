@@ -74,13 +74,10 @@ public static class Ack05ConfigurationEditing
         {
             Index = index,
             Bindings = BindingControls
-                .Select(control => new Ack05Binding
+                .Select(control => existing.GetValueOrDefault(control) ?? new Ack05Binding
                 {
                     Control = control,
-                    Action = existing.TryGetValue(control, out var binding)
-                        ? binding.Action
-                        : DefaultActionForLayer(index),
-                    ExtensionData = binding?.ExtensionData,
+                    Action = DefaultActionForLayer(index),
                 })
                 .ToArray(),
             ExtensionData = layer?.ExtensionData,
@@ -96,29 +93,41 @@ public static class Ack05ConfigurationEditing
     /// <summary>
     /// Returns the action stored for a control, or the layer default when it is absent.
     /// </summary>
-    public static Ack05Action BindingAction(Ack05Profile profile, int layerIndex, Ack05Control control) =>
+    public static Ack05Binding? FindBinding(Ack05Profile profile, int layerIndex, Ack05Control control) =>
         profile.Layers
             .SingleOrDefault(layer => layer.Index == layerIndex)?
             .Bindings
-            .SingleOrDefault(binding => binding.Control == control)
-            ?.Action ?? DefaultActionForLayer(layerIndex);
+            .SingleOrDefault(binding => binding.Control == control);
+
+    public static Ack05Action BindingAction(Ack05Profile profile, int layerIndex, Ack05Control control,
+        Ack05Scope scope = Ack05Scope.Shared) =>
+        FindBinding(profile, layerIndex, control)?.ActionFor(scope) ?? DefaultActionForLayer(layerIndex);
+
+    private static Ack05ApplicationMatch? UpdateMatch(Ack05ApplicationMatch? match, string? name, Ack05Scope scope)
+    {
+        var shared = scope == Ack05Scope.Shared ? name : match?.ProcessName;
+        var overrides = scope == Ack05Scope.Shared ? match?.Overrides
+            : Ack05Overrides<string>.Set(match?.Overrides, scope, name);
+        return shared is null && overrides is null && match?.ExtensionData is null ? null
+            : new Ack05ApplicationMatch
+            {
+                ProcessName = shared,
+                Overrides = overrides,
+                ExtensionData = match?.ExtensionData,
+            };
+    }
 
     public static Ack05Profile CloneProfile(
         Ack05Profile profile,
         string id,
         string name,
-        string? processName) =>
+        string? processName,
+        Ack05Scope scope = Ack05Scope.Shared) =>
         new()
         {
             Id = id,
             Name = name,
-            ApplicationMatch = processName is null
-                ? null
-                : new Ack05ApplicationMatch
-                {
-                    ProcessName = processName,
-                    ExtensionData = profile.ApplicationMatch?.ExtensionData,
-                },
+            ApplicationMatch = UpdateMatch(profile.ApplicationMatch, processName, scope),
             Layers = profile.Layers,
             TapHolds = profile.TapHolds,
             ComboDefaults = profile.ComboDefaults,
@@ -196,35 +205,22 @@ public static class Ack05ConfigurationEditing
         Ack05Profile profile,
         int layerIndex,
         Ack05Control control,
-        Ack05Action action) =>
-        new()
-        {
-            Id = profile.Id,
-            Name = profile.Name,
-            ApplicationMatch = profile.ApplicationMatch,
-            Layers = profile.Layers
-                .Select(layer => layer.Index == layerIndex ? ReplaceBinding(layer, control, action) : layer)
-                .ToArray(),
-            TapHolds = profile.TapHolds,
-            ComboDefaults = profile.ComboDefaults,
-            Combos = profile.Combos,
-            RadialMenus = profile.RadialMenus,
-            ExtensionData = profile.ExtensionData,
-        };
+        Ack05Action? action,
+        Ack05Scope scope = Ack05Scope.Shared) =>
+        CloneProfileWithLayers(profile, profile.Layers
+            .Select(layer => layer.Index == layerIndex ? ReplaceBinding(layer, control, action, scope) : layer)
+            .ToArray());
 
-    public static Ack05Layer ReplaceBinding(Ack05Layer layer, Ack05Control control, Ack05Action action) =>
+    public static Ack05Layer ReplaceBinding(Ack05Layer layer, Ack05Control control, Ack05Action? action,
+        Ack05Scope scope = Ack05Scope.Shared) =>
         new()
         {
             Index = layer.Index,
             Bindings = layer.Bindings
-                .Select(binding => binding.Control == control
-                    ? new Ack05Binding
-                    {
-                        Control = control,
-                        Action = action,
-                        ExtensionData = binding.ExtensionData,
-                    }
-                    : binding)
+                .Select(binding => binding.Control != control ? binding
+                    : scope == Ack05Scope.Shared
+                        ? binding with { Action = action ?? throw new ArgumentNullException(nameof(action)) }
+                        : binding with { Overrides = Ack05Overrides<Ack05Action>.Set(binding.Overrides, scope, action) })
                 .ToArray(),
             ExtensionData = layer.ExtensionData,
         };
@@ -237,13 +233,14 @@ public static class Ack05ConfigurationEditing
         Ack05Profile profile,
         string id,
         string name,
-        string? processName)
+        string? processName,
+        Ack05Scope scope = Ack05Scope.Shared)
     {
         var updated = CloneProfile(
             profile,
             id.Trim(),
             name.Trim(),
-            string.IsNullOrWhiteSpace(processName) ? null : processName.Trim());
+            string.IsNullOrWhiteSpace(processName) ? null : processName.Trim(), scope);
         var replaced = ReplaceProfile(configuration, profile, updated);
         return WithDefaultProfile(
             replaced,
@@ -364,7 +361,7 @@ public static class Ack05ConfigurationEditing
     {
         var binding = profile.Layers
             .SelectMany(layer => layer.Bindings.Select(binding => (layer.Index, binding)))
-            .FirstOrDefault(item => item.binding.Action.TargetLayer == index);
+            .FirstOrDefault(item => item.binding.AnyAction(action => action.TargetLayer == index));
         if (binding.binding is not null)
         {
             return $"Layer {index} is still referenced by Layer {binding.Index} {binding.binding.Control}; remove that layer action first.";

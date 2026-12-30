@@ -43,6 +43,11 @@ var tests = new (string Name, Action Run)[]
     ("synthetic output safety registry", SendInputSafetyRegistry),
     ("synthetic output best-effort panic release", SendInputBestEffortPanicRelease),
     ("application profile selection", ApplicationProfileSelection),
+    ("portable actions and captured releases", PortableProfileTests.Actions),
+    ("platform override routing and validation", PortableProfileTests.Routing),
+    ("platform-specific application matches", PortableProfileTests.Matches),
+    ("portable editor scope, recovery and reset", PortableProfileTests.Editing),
+    ("legacy v4 profile migration", PortableProfileTests.Migration),
     ("live runtime lifecycle", () => LiveRuntimeLifecycle().GetAwaiter().GetResult()),
     ("live runtime configuration update", () => LiveRuntimeConfigurationUpdate().GetAwaiter().GetResult()),
     ("live runtime keymap layers", () => LiveRuntimeKeymapLayers().GetAwaiter().GetResult()),
@@ -662,11 +667,11 @@ static void DefaultConfigurationRoundTrip()
     var json = Ack05ConfigurationJson.Serialize(original);
     var restored = Ack05ConfigurationJson.Deserialize(json);
 
-    Assert(restored.SchemaVersion == 4, "schemaVersion should round trip");
+    Assert(restored.SchemaVersion == 5, "schemaVersion should round trip");
     Assert(restored.DefaultProfileId == "default", "default profile should round trip");
     Assert(
         restored.LayerSwitch is null,
-        "schema v4 should not reserve a global layer control");
+        "schema v5 should not reserve a global layer control");
     Assert(restored.Profiles.Length == 1, "default configuration should have one profile");
     Assert(restored.Profiles[0].Layers.Length == 4, "default profile should have four layers");
     Assert(
@@ -789,10 +794,10 @@ static void OpenTargetConfigurationAndOutput()
     var restored = Ack05ConfigurationJson.Deserialize(json);
     var action = restored.Profiles[0].Layers[0].Bindings[0].Action;
     Assert(
-        restored.SchemaVersion == 4 &&
+        restored.SchemaVersion == 5 &&
         action.Kind == Ack05ActionKind.OpenTarget &&
         action.Target == target,
-        "Open Target should round trip in schema v4");
+        "Open Target should round trip in schema v5");
 
     var engine = new Ack05ActionEngine(restored.Profiles[0]);
     AssertSequence(
@@ -910,7 +915,7 @@ static void UnknownConfigurationFieldsRoundTrip()
     Assert(root.GetProperty("futureRoot").GetProperty("enabled").GetBoolean(),
         "unknown root field should survive round trip");
     Assert(
-        restored.SchemaVersion == 4 &&
+        restored.SchemaVersion == 5 &&
         restored.LayerSwitch is null &&
         restored.Profiles[0].Layers[0].Bindings.Single(binding => binding.Control == Ack05Control.K1)
             .Action.Kind == Ack05ActionKind.MomentaryLayer,
@@ -924,7 +929,7 @@ static void UnknownConfigurationFieldsRoundTrip()
 static void FutureConfigurationSchemaRejection()
 {
     var json = Ack05ConfigurationJson.Serialize(Ack05Configuration.CreateDefault())
-        .Replace("\"schemaVersion\": 4", "\"schemaVersion\": 99", StringComparison.Ordinal);
+        .Replace("\"schemaVersion\": 5", "\"schemaVersion\": 99", StringComparison.Ordinal);
 
     AssertThrows<Ack05ConfigurationException>(
         () => Ack05ConfigurationJson.Deserialize(json),
@@ -973,7 +978,7 @@ static void InvalidConfigurationRejection()
 
     var errors = Ack05ConfigurationValidator.Validate(configuration);
     Assert(!errors.Any(error => error.Contains("K1 is reserved", StringComparison.Ordinal)),
-        "schema v4 should allow K1 bindings");
+        "schema v5 should allow K1 bindings");
     Assert(errors.Any(error => error.Contains("duplicate binding", StringComparison.Ordinal)),
         "duplicate control binding should be rejected");
     AssertThrows<Ack05ConfigurationException>(
@@ -1281,24 +1286,24 @@ static void TapHoldConfigurationRoundTrip()
     var profile = restored.Profiles.Single();
     var definition = profile.TapHolds.Single();
 
-    Assert(restored.SchemaVersion == 4, "Tap & Hold should serialize as schema v4");
+    Assert(restored.SchemaVersion == 5, "Tap & Hold should serialize as schema v5");
     Assert(definition.Id == "th0" && definition.OnTap.Keys!.Single() == Ack05KeyboardKey.B,
         "Tap & Hold definition should survive round trip");
     Assert(profile.Layers[0].Bindings.Single(binding => binding.Control == Ack05Control.K2)
         .Action.TapHoldId == "th0", "Tap & Hold reference should survive round trip");
 
-    var schema3Json = json.Replace("\"schemaVersion\": 4", "\"schemaVersion\": 3");
+    var schema3Json = json.Replace("\"schemaVersion\": 5", "\"schemaVersion\": 3");
     var migratedV3 = Ack05ConfigurationJson.Deserialize(schema3Json);
     Assert(
-        migratedV3.SchemaVersion == 4 && migratedV3.Profiles.Single().TapHolds.Length == 1,
-        "schema v3 should load into schema v4 without changing Tap & Hold definitions");
+        migratedV3.SchemaVersion == 5 && migratedV3.Profiles.Single().TapHolds.Length == 1,
+        "schema v3 should load into schema v5 without changing Tap & Hold definitions");
 
     var legacy = Ack05Configuration.CreateDefault();
     var legacyJson = Ack05ConfigurationJson.Serialize(legacy)
-        .Replace("\"schemaVersion\": 4", "\"schemaVersion\": 2");
+        .Replace("\"schemaVersion\": 5", "\"schemaVersion\": 2");
     var migrated = Ack05ConfigurationJson.Deserialize(legacyJson);
-    Assert(migrated.SchemaVersion == 4 && migrated.Profiles.All(item => item.TapHolds.Length == 0),
-        "schema v2 should load into schema v4 without changing legacy bindings");
+    Assert(migrated.SchemaVersion == 5 && migrated.Profiles.All(item => item.TapHolds.Length == 0),
+        "schema v2 should load into schema v5 without changing legacy bindings");
 }
 
 static void TapHoldValidation()

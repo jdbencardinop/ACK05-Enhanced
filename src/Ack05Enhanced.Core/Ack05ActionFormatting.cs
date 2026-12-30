@@ -78,6 +78,13 @@ public static class Ack05ActionFormatting
         Ack05KeyboardKey.RightAlt => "RAlt",
         Ack05KeyboardKey.LeftWindows => "LWin",
         Ack05KeyboardKey.RightWindows => "RWin",
+        Ack05KeyboardKey.VolumeMute => "Mute",
+        Ack05KeyboardKey.VolumeUp => "Vol+",
+        Ack05KeyboardKey.VolumeDown => "Vol-",
+        Ack05KeyboardKey.MediaPlayPause => "Play",
+        Ack05KeyboardKey.MediaPrevious => "Prev",
+        Ack05KeyboardKey.MediaNext => "Next",
+        Ack05KeyboardKey.MediaStop => "Stop",
         Ack05KeyboardKey.ArrowUp => "Up",
         Ack05KeyboardKey.ArrowDown => "Down",
         Ack05KeyboardKey.ArrowLeft => "Left",
@@ -149,6 +156,36 @@ public static class Ack05ActionFormatting
         Ack05Control.RollerPress => "Roller Press",
         _ => control.ToString(),
     };
+
+    public static string MacKeyDisplayName(Ack05KeyboardKey key) => key switch
+    {
+        Ack05KeyboardKey.LeftControl => "Left Control",
+        Ack05KeyboardKey.RightControl => "Right Control",
+        Ack05KeyboardKey.LeftAlt => "Left Option",
+        Ack05KeyboardKey.RightAlt => "Right Option",
+        Ack05KeyboardKey.LeftWindows => "Left Command",
+        Ack05KeyboardKey.RightWindows => "Right Command",
+        Ack05KeyboardKey.Backspace => "Delete",
+        Ack05KeyboardKey.Delete => "Forward Delete",
+        Ack05KeyboardKey.Enter => "Return",
+        Ack05KeyboardKey.Insert => "Help / Insert",
+        Ack05KeyboardKey.PrintScreen => "Print Screen (F13)",
+        Ack05KeyboardKey.ScrollLock => "Scroll Lock (F14)",
+        Ack05KeyboardKey.Pause => "Pause (F15)",
+        _ => KeyDisplayName(key),
+    };
+
+    public static string PlatformChord(IReadOnlyList<Ack05KeyboardKey> keys, Ack05Scope scope) =>
+        string.Join(" + ", OrderChordKeys(keys).Select(key => scope == Ack05Scope.MacOS
+            ? MacKeyDisplayName(key) : KeyDisplayName(key)));
+
+    public static string PlatformCompactChord(IReadOnlyList<Ack05KeyboardKey> keys, Ack05Scope scope) =>
+        string.Join("+", OrderChordKeys(keys).Select(key => (scope, key) switch
+        {
+            (Ack05Scope.MacOS, Ack05KeyboardKey.LeftWindows or Ack05KeyboardKey.RightWindows) => "Cmd",
+            (Ack05Scope.MacOS, Ack05KeyboardKey.LeftAlt or Ack05KeyboardKey.RightAlt) => "Opt",
+            _ => CompactKeyboardKey(key),
+        }));
 
     public static string KeyDisplayName(Ack05KeyboardKey key) => key switch
     {

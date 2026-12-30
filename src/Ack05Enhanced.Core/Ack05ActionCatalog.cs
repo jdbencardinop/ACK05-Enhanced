@@ -70,14 +70,16 @@ public static class Ack05ActionCatalog
     /// <summary>
     /// Case-insensitive title/subtitle search across every category, without duplicates.
     /// </summary>
-    public static IReadOnlyList<Ack05PaletteEntry> Search(string query)
+    public static IReadOnlyList<Ack05PaletteEntry> Search(string query, bool includeMacNames = false)
     {
         var trimmed = query.Trim();
         return Categories
             .SelectMany(category => Entries[category])
             .DistinctBy(entry => (entry.Key, entry.Kind))
             .Where(entry => entry.Title.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ||
-                            entry.Subtitle.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+                            entry.Subtitle.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ||
+                            (includeMacNames && entry.Key is { } key &&
+                             Ack05ActionFormatting.MacKeyDisplayName(key).Contains(trimmed, StringComparison.OrdinalIgnoreCase)))
             .ToArray();
     }
 
@@ -152,6 +154,11 @@ public static class Ack05ActionCatalog
     /// </summary>
     public static bool IsBlocked(Ack05ActionKind? kind, Ack05ActionUsage usage, bool pulseOnly)
     {
+        if (kind?.IsPortable() == true)
+        {
+            return usage != Ack05ActionUsage.Binding;
+        }
+
         if (pulseOnly && kind is Ack05ActionKind.MomentaryLayer or
             Ack05ActionKind.TapToggleHoldLayer)
         {
@@ -192,6 +199,10 @@ public static class Ack05ActionCatalog
         var common = entries[CommonCategory];
         common.Add(Ack05PaletteEntry.Exclusive(Ack05ActionKind.Disabled, "Disabled", "No output"));
         common.Add(Ack05PaletteEntry.Exclusive(Ack05ActionKind.Transparent, "Transparent", "Fall through"));
+        foreach (var kind in Enum.GetValues<Ack05ActionKind>().Where(kind => kind.IsPortable()))
+        {
+            common.Add(Ack05PaletteEntry.Exclusive(kind, kind.ToString(), "Ctrl / Cmd"));
+        }
         foreach (var key in new[]
                  {
                      Ack05KeyboardKey.Escape,
