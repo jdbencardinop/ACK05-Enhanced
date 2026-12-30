@@ -17,9 +17,21 @@ Expected:
 - A simulated disconnect resets held Layer 1 inputs, disposes the source, and
   reconnects to a second source.
 - Shutdown resets held input using a non-cancelable sink notification.
-- Schema v1-v3 load into schema v4, and `openTarget` round-trips its target.
+- Schema v1-v4 load into schema v5, and `openTarget` round-trips its target.
+- Injected Windows and macOS scopes resolve shortcuts, release keys, select
+  profiles and validate inactive overrides without native input or output.
 - Open Target emits exactly once on Down/Pulse, emits nothing on Up/reset, and a
   simulated shell failure is reported without throwing or changing held keys.
+
+## Portable profiles (manual, Output OFF)
+
+1. Open `examples/portable-controls.json` on both editors. Shared K7 is
+   disabled; Windows reads Win+Space, macOS reads Control+Space.
+2. Edit Shared K7. Both explicit overrides must remain unchanged. Remove only
+   the Windows override with Use shared, then undo, redo and Save As.
+3. Reopen on the other OS. Confirm the Mac override and shared edit survived.
+4. Set different foreground process names in Profiles. Clear one override,
+   apply, save and reopen. Check the other name is preserved.
 
 ## Windows system tray
 
@@ -64,7 +76,7 @@ or Discard choice was made and the user's recovery data was not changed.
 
 ### Automated
 
-1. Round-trip a 4-segment definition through schema v4.
+1. Round-trip a 4-segment definition through schema v5.
 2. Reject duplicate IDs/activation inputs, three overlapping controls, pulse-only
    activation, invalid timing/count/labels, Combo/Tap & Hold conflicts, and held
    or composite segment actions.
@@ -789,4 +801,3 @@ and the app launches and loads JSON configurations with output OFF.
    continues. Quit from the menu bar: output stops with no key held.
 4. Edit a binding while output is ON: the new binding applies immediately.
 5. Repeat the media checks on the receiver and on direct Bluetooth.
-

@@ -1,8 +1,6 @@
 # ACK05 Enhanced Configuration Format
 
-Status: schema v4 implemented; schema v1-v3 are migrated automatically
-
-Date: 2026-07-21
+Status: schema v5 implemented; schema v1-v4 are migrated automatically
 
 ## Purpose
 
@@ -10,11 +8,48 @@ This is the stable, OS-independent JSON contract for profiles, layers, bindings,
 and logical actions. Device, driver, pairing, firmware, and HidHide settings are
 not stored here.
 
-## Canonical schema v4 example
+## Portable bindings (v5)
+
+Keep one file in version control. The shared `action` and each optional
+`overrides` entry are complete actions, not object patches. For example:
 
 ```json
 {
-  "schemaVersion": 4,
+  "control": "k5",
+  "action": { "kind": "copy" },
+  "overrides": {
+    "windows": { "kind": "keyboardChord", "keys": ["leftControl", "leftShift", "c"] }
+  }
+}
+```
+
+The Windows binding sends Ctrl+Shift+C. On macOS the shared action sends
+Command+C. A missing override inherits the shared action. An explicit
+`disabled` blocks it; `transparent` searches lower layers, not the shared action.
+Both editors validate all scopes, including inactive layer and definition references.
+Only `windows` and `macos` are valid override keys. Duplicate JSON properties are rejected.
+
+Use the same pattern for a profile's foreground process:
+
+```json
+{
+  "applicationMatch": {
+    "processName": "editor.exe",
+    "overrides": { "macos": "Editor App" }
+  }
+}
+```
+
+Omit `processName` to match only on the listed platforms. Effective process
+names must be unique within each scope. Layer structure, profile IDs and names,
+Tap & Hold definitions, Combos and Radial Menu definitions remain shared.
+See [portable-controls.json](examples/portable-controls.json) for a complete file.
+
+## Canonical schema v5 example
+
+```json
+{
+  "schemaVersion": 5,
   "defaultProfileId": "default",
   "profiles": [
     {
@@ -122,13 +157,13 @@ This example keeps K1 as MO(1), while K2 taps B and holds Left Shift.
 
 ## Root and profile rules
 
-- `schemaVersion` must be `4`. Unknown future versions fail closed.
+- `schemaVersion` is `5` for new files. Unknown future versions fail closed.
 - `defaultProfileId` must identify an existing profile.
 - At least one profile is required; IDs are unique case-insensitively.
 - Profile IDs use lowercase ASCII letters, digits, `.`, `_`, and `-`.
 - `applicationMatch.processName` is optional, path-free, case-insensitive, and
   treats the `.exe` suffix as optional.
-- The old global `layerSwitch` field is not written in schema v4.
+- The old global `layerSwitch` field is not written in schema v5.
 
 ## Layers and controls
 
@@ -148,6 +183,7 @@ This example keeps K1 as MO(1), while K2 taps B and holds Left Shift.
 |---|---|---|
 | `disabled` | none | No output. |
 | `transparent` | none | Fall through to the next active lower layer. |
+| `copy`, `paste`, `cut`, `undo` | none | Keymap only: Ctrl on Windows, Command on Mac, plus C/V/X/Z respectively. |
 | `keyboardChord` | `keys` | 1-8 unique logical keys; release order is reversed. |
 | `mouseWheel` | `wheelSteps` | Integer -10..10 excluding zero. |
 | `openTarget` | `target` | Open one absolute path or HTTP/HTTPS URL through the Windows shell. |
@@ -178,31 +214,37 @@ or multi-step sequence payload.
 - `interruptMode` is `holdOnOtherKeyPress`, `holdOnOtherKeyTap`, or `timeoutOnly`.
 - Tap allows Disabled, Keyboard Chord, Mouse Wheel, Open Target, and TG(n).
 - Hold allows Disabled, held Keyboard Chord, and MO(n).
-- Nested Tap & Hold and Combo actions are rejected in the current schema-v4 model.
+- Nested Tap & Hold and Combo actions are rejected in the current schema-v5 model.
 - A referenced definition cannot be deleted, and a layer targeted by a definition
   cannot be removed until the slot is changed.
+
+## Schema v4 compatibility
+
+Loading v4 keeps existing actions as shared defaults. Literal chords are never
+translated: Ctrl+C stays Ctrl+C on macOS. Nothing is written until Save. Use
+Save As for a separate v5 file if older editors must still read the original.
 
 ## Schema v3 compatibility
 
 Loading schema v3 preserves profiles, layers, Tap & Hold, Combos, extension data,
-and existing actions while upgrading the container to schema v4. Saving writes v4.
+and existing actions while upgrading the container to schema v5.
 
 ## Schema v2 compatibility
 
-Loading schema v2 upgrades the schema container to v4 and adds an empty
+Loading schema v2 upgrades the schema container to v5 and adds an empty
 `tapHolds` array per profile. Existing bindings, including legacy
-`tapToggleHoldLayer`, retain their exact behavior. Saving writes schema v4.
+`tapToggleHoldLayer`, retain their exact behavior. Saving writes schema v5.
 
 ## Schema v1 migration
 
-Loading schema v1 automatically produces schema v4 in memory:
+Loading schema v1 automatically produces schema v5 in memory:
 
 - The old global Momentary control becomes `MO(1)` on Layer 0.
 - Toggle becomes `TG(1)`.
 - Tap Toggle / Hold Shift becomes `tapToggleHoldLayer` with its threshold.
 - The same control is `transparent` on Layer 1.
 - Existing Layer 0/1 bindings remain; Layers 2 and 3 are added as transparent.
-- Save writes schema v4. Unknown extension fields are retained where applicable.
+- Save writes schema v5. Unknown extension fields are retained where applicable.
 
 ## Persistence and recovery
 

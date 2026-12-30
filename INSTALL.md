@@ -1,7 +1,7 @@
 # Install and run
 
-ACK05 Enhanced is currently a source-build preview for Windows 10/11 x64. A
-signed installer is not available yet.
+ACK05 Enhanced is a source-build preview for Windows and [macOS](#macos-preview).
+A signed installer is not available yet. Use a stable .NET 11 SDK on both systems.
 
 ## Requirements
 
@@ -22,8 +22,7 @@ dotnet build .\Ack05Enhanced.sln -c Release --no-restore
 dotnet run --project .\tests\Ack05Enhanced.SelfTest -c Release --no-build
 ```
 
-The self-test does not require ACK05 hardware. A successful current run reports
-`50/50 tests passed`.
+The self-test does not require ACK05 hardware.
 
 ## Start the editor
 

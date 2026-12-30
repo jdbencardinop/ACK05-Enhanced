@@ -1,8 +1,18 @@
 # ACK05 Enhanced
 
-[![Windows build](https://github.com/46slv/ACK05-Enhanced/actions/workflows/windows-build.yml/badge.svg)](https://github.com/46slv/ACK05-Enhanced/actions/workflows/windows-build.yml)
+[![Windows build](https://github.com/jdbencardinop/ACK05-Enhanced/actions/workflows/windows-build.yml/badge.svg)](https://github.com/jdbencardinop/ACK05-Enhanced/actions/workflows/windows-build.yml)
+[![macOS build](https://github.com/jdbencardinop/ACK05-Enhanced/actions/workflows/macos-build.yml/badge.svg)](https://github.com/jdbencardinop/ACK05-Enhanced/actions/workflows/macos-build.yml)
 
-The current schema-v4 preview includes reusable Radial Menus: hold an assignable
+This independently maintained Windows and macOS derivative of
+[46slv/ACK05-Enhanced](https://github.com/46slv/ACK05-Enhanced) retains the
+original [MIT license](LICENSE). The v2 preview uses .NET 11 and native desktop editors.
+
+Start with [portable-controls.json](examples/portable-controls.json). Choose
+**Shared** for both computers or **Windows** / **macOS** for a single key's
+exception. **Use shared** removes the exception. See [portable profiles](USER_GUIDE.md#profiles-and-files).
+Saving writes schema v5; use Save As to keep a copy for older editors.
+
+The Windows editor includes reusable Radial Menus: hold an assignable
 input to open a focusless wheel near the pointer, navigate with two inputs (such
 as Roller CW/CCW), and release to run one safe action. The wheel uses external
 labels, a compact center, and active-monitor edge clamping.
@@ -51,7 +61,7 @@ vendor collectionを再現できていません。そのため現段階ではexp
 ## ビルドと起動
 
 ```powershell
-git clone https://github.com/46slv/ACK05-Enhanced.git
+git clone https://github.com/jdbencardinop/ACK05-Enhanced.git
 cd ACK05-Enhanced
 dotnet build .\Ack05Enhanced.sln -c Release
 dotnet run --project .\tests\Ack05Enhanced.SelfTest -c Release

@@ -4,6 +4,10 @@
 
 ### Added
 
+- Portable profiles (schema v5): per-key and foreground process overrides,
+  Shared / Windows / macOS editing, Use shared reset, and portable Copy, Paste,
+  Cut and Undo actions. See `examples/portable-controls.json`.
+
 - macOS command-line preview: the `ack05` tool reads the ACK05 through IOHID and
   sends keyboard shortcuts, media keys (volume, play/pause, next, previous), and
   scrolling through CGEvent. It uses the same configuration files and keymap
@@ -18,6 +22,9 @@
   play/pause, K1/K3 for previous/next track, and K4 for mute.
 
 ### Changed
+
+- All projects now target .NET 11. The AppKit deployment minimum is macOS 14.
+  Older profiles load into v5; use Save As for compatibility with older editors.
 
 - The Output ON runtime now lives in the OS-neutral Core, so Windows and macOS
   share profile switching, layers, Tap & Hold, Combos, Radial Menus, and

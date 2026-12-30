@@ -1,6 +1,11 @@
 # ACK05 Enhanced v1 Specification
 
-Status: Draft / schema v4 Open Target, Radial Menus, Tap & Hold, two-key Combo, USB input, SendInput, profiles, and editor implemented
+Status: Draft / schema v5 portable profiles, Open Target, Radial Menus, Tap & Hold, two-key Combo, USB input, SendInput, profiles, and editor implemented
+
+Windows and macOS editors default to Shared. Platform overrides replace an
+individual binding or foreground process name, never the entire profile.
+`copy`, `paste`, `cut` and `undo` are portable direct bindings. Literal
+keyboard chords keep their key codes. See [CONFIG_FORMAT.md](CONFIG_FORMAT.md).
 
 Date: 2026-07-21
 
@@ -22,7 +27,7 @@ Date: 2026-07-21
   write and SendInput permissions.
 - Launch failure is reported without stopping the input runtime or disturbing
   the pressed-key safety registry.
-- Schema v1-v3 configurations remain loadable. Saving writes schema v4; the new
+- Schema v1-v4 configurations remain loadable. Saving writes schema v5; the
   action payload is `{ "kind": "openTarget", "target": "..." }`.
 - v1 does not interpret command strings, request elevation, wait for or terminate
   launched processes, sequence multiple targets, or persist a working directory
@@ -83,7 +88,7 @@ Date: 2026-07-21
   Save As, or Cancel.
 - Keymap, Tap & Hold, Combos, Radial Menus, and Profiles are separate workspaces.
   Tap & Hold, Combos, and Radial Menus manage profile-owned definitions through
-  the shared schema-v4 action library.
+  the shared schema-v5 action library.
 - Tap & Hold keeps a compact current-layer ACK05 map visible between its definition
   list and inspector. The selected definition highlights its current-layer
   assignments, exact `Lx Ky` references are shown, and K1-K10 can be selected as
@@ -134,7 +139,7 @@ Date: 2026-07-21
   release on key-up, disconnect, Output OFF, profile/config replacement, and shutdown.
 - The Tap & Hold workspace creates, edits, deletes, and assigns definitions while
   reusing the shared action library. Referenced definitions cannot be deleted.
-- Schema v1-v3 files still load; the in-memory model upgrades to schema v4
+- Schema v1-v4 files still load; the in-memory model upgrades to schema v5
   without converting legacy `tapToggleHoldLayer` actions.
 
 ## Implemented two-key Combo slice

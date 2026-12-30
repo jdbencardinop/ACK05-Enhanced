@@ -1447,3 +1447,20 @@ unverified until the macOS hardware phase in `TEST_PLAN.md` is completed.
 
 Remove `src/Ack05Enhanced.Mac`, the `app` job in `macos-build.yml`, and its
 documentation. Core and the macOS backend are unaffected.
+
+## 2026-12-30: Independent v2, native editors and portable profiles
+
+Maintain the derivative independently, keeping upstream MIT attribution and
+history. Use one .NET 11 SDK family; build AppKit separately because Windows
+does not need the macOS workload. The Apple workload requires a macOS 14
+deployment minimum. This supersedes the separate .NET 8/10 build plan above.
+
+Borrow Kanata's platform-specific behavior, not its syntax. Nested JSON keeps
+one control's defaults and exceptions together, so an editor can change one
+scope without regenerating an independent platform map. A new schema version
+prevents older editors from silently ignoring exceptions. Existing chords are
+literal; only explicitly portable actions translate modifiers. Broad platform
+blocks, custom text parsers and BLE are outside this change.
+
+Rollback requires the previous SDKs and a pre-v5 file. Use Save As to keep
+the original when moving between editor versions.

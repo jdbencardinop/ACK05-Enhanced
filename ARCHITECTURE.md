@@ -35,16 +35,16 @@ GUI / Probe CLI                     AppKit editor + ack05 CLI (macOS)
 
 The input service can still instantiate the legacy two-layer router for probe
 and regression tests. Configured GUI/CLI runs use pass-through physical events
-and resolve schema v4 layers, Combo definitions, Tap & Hold definitions, and leaf
+and resolve schema v5 layers, Combo definitions, Tap & Hold definitions, and leaf
 actions after the foreground profile is selected.
 
 ## Module responsibilities
 
 ### `Ack05Enhanced.Core`
 
-Contains no operating-system APIs. It owns report decoding, physical transition tracking,
-reconnect-session reset events, schema v4 configuration and validation, v1-v3-to-v4
-migration, profile selection, `Ack05KeymapLayerRouter`, logical actions, and the
+Contains no native dependencies. It owns report decoding, physical transition tracking,
+reconnect-session reset events, schema v5 configuration and validation, v1-v4 migration,
+profile selection, `Ack05KeymapLayerRouter`, logical actions, and the
 Output ON runtime.
 
 `Ack05LiveRuntime` and its internal `ConfiguredAck05InputSink` select the profile,
@@ -109,7 +109,7 @@ Builds the `ack05` command. It mirrors the Probe's opt-in model and adds
 
 Provides read-only enumeration/monitoring by default. Commands that send the
 documented raw-mode command or Windows input require explicit flags. Configured
-CLI run uses the same schema v4 router/action pipeline as the GUI. GUI target
+CLI run uses the same schema v5 router/action pipeline as the GUI. GUI target
 launch is enabled only inside Output ON. CLI target launch is separately opt-in.
 
 ### `Ack05Enhanced.App`
@@ -121,7 +121,7 @@ while any action targets it. The UI does not parse HID or call SendInput directl
 
 The Instrument Workbench shell keeps the physical map visible beside a
 selected-key inspector and a shared action dock. Valid card clicks, parameter
-changes, and physical-key drops replace the in-memory schema-v4 binding
+changes, and physical-key drops replace the in-memory schema-v5 binding
 immediately. Each committed replacement enters a session history before Live is
 hot-swapped. Save updates the comparison baseline without clearing Undo/Redo;
 Revert to Saved is itself undoable. A debounced application-layer recovery store
@@ -194,10 +194,15 @@ tested on every OS; native binding creation runs only on macOS.
 
 ## Configuration boundary
 
-- Schema v4 accepts 2-8 contiguous layers per profile and has no global reserved
+- Schema v5 accepts 2-8 contiguous layers per profile and has no global reserved
   layer key.
-- Schema v1-v3 load through `Ack05ConfigurationMigrator`; serialization always
-  validates and writes v4.
+- Schema v1-v4 load into v5. Serialization validates and writes the entire
+  document, including overrides for inactive platforms.
+- `Ack05ProfileSelector` indexes the host's effective names. The router and
+  action engine resolve whole bindings for the host when constructing their
+  lookup tables, before handling input. The editor scope never enters the
+  live runtime. Portable shortcuts become ordinary chords, using the existing
+  reverse-release and reset paths.
 - Unknown extension data is preserved where the model retains the corresponding
   object.
 - File location and atomic `.bak` persistence remain application concerns.

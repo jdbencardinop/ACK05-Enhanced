@@ -141,8 +141,25 @@ stop output, release held keys, and exit. The next launch starts with output off
 ## Profiles and files
 
 Profiles can match the foreground process name; an unmatched process uses the
-default profile. Configuration is versioned JSON. Schema v1/v2 files load into
-the current schema-v4 model without silently converting legacy Tap-Hold actions.
+default profile. Schema v1-v4 files load without translating literal chords or
+changing legacy Tap-Hold behavior. **Save writes v5**. Use **Save As** if the
+old editor still needs the original.
+
+1. Open [portable-controls.json](examples/portable-controls.json). Start in
+   **Shared**. Pick K5 and choose **Copy** from Common. Both computers share
+   the binding: Ctrl+C on Windows, Command+C on macOS.
+2. Pick **Windows** or **macOS** in the selector beside the layer controls.
+   The inspector shows whether the key inherits its action. Assign another
+   action to override just this key on this layer. **Use shared** removes
+   that override. **Disabled** instead silences this key on the selected OS.
+3. In Profiles, set the foreground process name for the selected scope and
+   apply the profile. Clear the platform field to inherit the shared name.
+   The profile ID, display name and layer structure are always shared.
+4. Save one file and sync it yourself. Changing the editor selector does not
+   switch the running OS. Output always uses the local computer's bindings.
+
+To send literal Ctrl+C on both computers, choose the individual keys rather
+than **Copy**. See [the JSON examples](CONFIG_FORMAT.md#portable-bindings-v5).
 
 Personal `ack05-config.json` files at the repository root are ignored by Git.
 Place deliberate shareable examples under `examples/` after removing private

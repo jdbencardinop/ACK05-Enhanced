@@ -33,7 +33,7 @@
 - [x] Release build completes with zero warnings and errors.
 - [x] Deterministic self-test reports the documented total.
 - [x] GitHub Actions Windows workflow passes from a clean checkout.
-- [ ] Schema v1-v3 migration and schema-v4 round-trip remain covered.
+- [ ] Schema v1-v4 migration and schema-v5 round-trip across both OS scopes remain covered.
 
 ## Manual verification
 
