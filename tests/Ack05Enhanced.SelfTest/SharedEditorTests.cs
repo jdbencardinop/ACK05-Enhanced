@@ -217,6 +217,43 @@ internal static class SharedEditorTests
         }
     }
 
+    internal static void CompactActionLabels()
+    {
+        Assert(Ack05ActionFormatting.CompactAction(Ack05Action.Disabled()) == "—", "disabled should be a dash");
+        Assert(Ack05ActionFormatting.CompactAction(
+                   Ack05Action.KeyboardChord(Ack05KeyboardKey.LeftControl, Ack05KeyboardKey.C)) == "LeftContro…",
+            "long chords should truncate to 11 characters");
+        Assert(Ack05ActionFormatting.CompactAction(Ack05Action.MouseWheel(-2)) == "Wheel -2", "wheel should be signed");
+        Assert(Ack05ActionFormatting.CompactAction(
+                   Ack05Action.KeyboardChord(Ack05KeyboardKey.LeftWindows, Ack05KeyboardKey.C),
+                   chord: keys => keys.Count == 2 ? "⌘C" : "?") == "⌘C",
+            "a host chord formatter should be used");
+        Assert(Ack05ActionFormatting.FullAction(Ack05Action.ToggleLayer(2)) == "Toggle Layer 2", "full layer label");
+
+        var profile = new Ack05Profile
+        {
+            Id = "p",
+            Name = "P",
+            Layers = Ack05ConfigurationEditing.DefaultLayers(),
+            TapHolds =
+            [
+                new Ack05TapHoldDefinition
+                {
+                    Id = "esc-ctrl",
+                    OnTap = Ack05Action.KeyboardChord(Ack05KeyboardKey.Escape),
+                    OnHold = Ack05Action.KeyboardChord(Ack05KeyboardKey.LeftControl),
+                },
+            ],
+        };
+        Assert(Ack05ActionFormatting.CompactAction(Ack05Action.TapHold("esc-ctrl"), profile) == "Esc/LCtrl",
+            "tap-hold should show both compact slots");
+        Assert(Ack05ActionFormatting.CompactAction(Ack05Action.TapHold("missing"), profile) == "TH(missing)",
+            "an unknown tap-hold should show its id");
+        Assert(Ack05ActionFormatting.FullAction(Ack05Action.TapHold("esc-ctrl"), profile) ==
+               "Tap & Hold esc-ctrl: Tap Escape / Hold LeftControl",
+            "full tap-hold label");
+    }
+
     internal static void ProfileAndLayerEditing()
     {
         var configuration = Ack05ConfigurationEditing.Normalize(Ack05Configuration.CreateDefault());

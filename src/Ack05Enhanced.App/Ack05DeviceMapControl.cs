@@ -1,5 +1,6 @@
 using Ack05Enhanced.Core;
 using System.Diagnostics;
+using static Ack05Enhanced.Core.Ack05ActionFormatting;
 using System.Drawing.Drawing2D;
 
 namespace Ack05Enhanced.App;
@@ -373,91 +374,6 @@ internal sealed class Ack05DeviceMapControl : UserControl
     private static Ack05Action ActionFor(Ack05Layer layer, Ack05Control control) =>
         layer.Bindings.SingleOrDefault(binding => binding.Control == control)?.Action
             ?? Ack05Action.Disabled();
-
-    private static string CompactAction(Ack05Action action, Ack05Profile? profile = null)
-    {
-        var value = action.Kind switch
-        {
-            Ack05ActionKind.Disabled => "—",
-            Ack05ActionKind.Transparent => "TRNS",
-            Ack05ActionKind.KeyboardChord => string.Join("+", action.Keys ?? []),
-            Ack05ActionKind.MouseWheel => $"Wheel {action.WheelSteps:+#;-#;0}",
-            Ack05ActionKind.OpenTarget => "OPEN",
-            Ack05ActionKind.MomentaryLayer => $"MO({action.TargetLayer})",
-            Ack05ActionKind.ToggleLayer => $"TG({action.TargetLayer})",
-            Ack05ActionKind.TapToggleHoldLayer => $"T/H({action.TargetLayer})",
-            Ack05ActionKind.TapHold => CompactTapHold(action, profile),
-            _ => action.Kind.ToString(),
-        };
-        return value.Length <= 11 ? value : value[..10] + "…";
-    }
-
-    private static string CompactTapHold(Ack05Action action, Ack05Profile? profile)
-    {
-        var definition = profile?.TapHolds.FirstOrDefault(item => string.Equals(
-            item.Id,
-            action.TapHoldId,
-            StringComparison.OrdinalIgnoreCase));
-        return definition is null
-            ? $"TH({action.TapHoldId})"
-            : $"{CompactTapHoldSlot(definition.OnTap)}/{CompactTapHoldSlot(definition.OnHold)}";
-    }
-
-    private static string CompactTapHoldSlot(Ack05Action action) => action.Kind switch
-    {
-        Ack05ActionKind.Disabled => "—",
-        Ack05ActionKind.KeyboardChord => string.Join("+", (action.Keys ?? []).Select(CompactKeyboardKey)),
-        Ack05ActionKind.MouseWheel => $"Wh{action.WheelSteps:+#;-#;0}",
-        Ack05ActionKind.OpenTarget => "Open",
-        Ack05ActionKind.MomentaryLayer => $"MO({action.TargetLayer})",
-        Ack05ActionKind.ToggleLayer => $"TG({action.TargetLayer})",
-        _ => CompactAction(action),
-    };
-
-    private static string CompactKeyboardKey(Ack05KeyboardKey key) => key switch
-    {
-        Ack05KeyboardKey.Backspace => "Bksp",
-        Ack05KeyboardKey.Escape => "Esc",
-        Ack05KeyboardKey.LeftControl => "LCtrl",
-        Ack05KeyboardKey.RightControl => "RCtrl",
-        Ack05KeyboardKey.LeftShift => "LShift",
-        Ack05KeyboardKey.RightShift => "RShift",
-        Ack05KeyboardKey.LeftAlt => "LAlt",
-        Ack05KeyboardKey.RightAlt => "RAlt",
-        Ack05KeyboardKey.LeftWindows => "LWin",
-        Ack05KeyboardKey.RightWindows => "RWin",
-        Ack05KeyboardKey.ArrowUp => "Up",
-        Ack05KeyboardKey.ArrowDown => "Down",
-        Ack05KeyboardKey.ArrowLeft => "Left",
-        Ack05KeyboardKey.ArrowRight => "Right",
-        _ => key.ToString(),
-    };
-
-    private static string FullAction(Ack05Action action, Ack05Profile? profile = null) =>
-        action.Kind switch
-        {
-            Ack05ActionKind.Disabled => "Disabled",
-            Ack05ActionKind.Transparent => "Transparent (fall through)",
-            Ack05ActionKind.KeyboardChord => string.Join(" + ", action.Keys ?? []),
-            Ack05ActionKind.MouseWheel => $"Mouse wheel {action.WheelSteps:+#;-#;0}",
-            Ack05ActionKind.OpenTarget => $"Open {action.Target}",
-            Ack05ActionKind.MomentaryLayer => $"Momentary Layer {action.TargetLayer}",
-            Ack05ActionKind.ToggleLayer => $"Toggle Layer {action.TargetLayer}",
-            Ack05ActionKind.TapToggleHoldLayer => $"Tap Toggle / Hold Layer {action.TargetLayer}",
-            Ack05ActionKind.TapHold => FullTapHold(action, profile),
-            _ => action.Kind.ToString(),
-        };
-
-    private static string FullTapHold(Ack05Action action, Ack05Profile? profile)
-    {
-        var definition = profile?.TapHolds.FirstOrDefault(item => string.Equals(
-            item.Id,
-            action.TapHoldId,
-            StringComparison.OrdinalIgnoreCase));
-        return definition is null
-            ? $"Tap & Hold {action.TapHoldId}"
-            : $"Tap & Hold {definition.Id}: Tap {FullAction(definition.OnTap)} / Hold {FullAction(definition.OnHold)}";
-    }
 
     private sealed class Ack05DeviceSurface : Panel
     {

@@ -20,6 +20,111 @@ public static class Ack05ActionFormatting
             _ => action.Kind.ToString(),
         };
 
+    /// <summary>
+    /// Short label for a device-map key (at most 11 characters). <paramref name="chord"/>
+    /// lets a host render keyboard chords with platform key names.
+    /// </summary>
+    public static string CompactAction(
+        Ack05Action action,
+        Ack05Profile? profile = null,
+        Func<IReadOnlyList<Ack05KeyboardKey>, string>? chord = null)
+    {
+        var value = action.Kind switch
+        {
+            Ack05ActionKind.Disabled => "—",
+            Ack05ActionKind.Transparent => "TRNS",
+            Ack05ActionKind.KeyboardChord => (chord ?? JoinCompact)(action.Keys ?? []),
+            Ack05ActionKind.MouseWheel => $"Wheel {action.WheelSteps:+#;-#;0}",
+            Ack05ActionKind.OpenTarget => "OPEN",
+            Ack05ActionKind.MomentaryLayer => $"MO({action.TargetLayer})",
+            Ack05ActionKind.ToggleLayer => $"TG({action.TargetLayer})",
+            Ack05ActionKind.TapToggleHoldLayer => $"T/H({action.TargetLayer})",
+            Ack05ActionKind.TapHold => CompactTapHold(action, profile, chord),
+            _ => action.Kind.ToString(),
+        };
+        return value.Length <= 11 ? value : value[..10] + "…";
+    }
+
+    /// <summary>
+    /// Full one-line description for tooltips and accessibility.
+    /// </summary>
+    public static string FullAction(
+        Ack05Action action,
+        Ack05Profile? profile = null,
+        Func<IReadOnlyList<Ack05KeyboardKey>, string>? chord = null) =>
+        action.Kind switch
+        {
+            Ack05ActionKind.Disabled => "Disabled",
+            Ack05ActionKind.Transparent => "Transparent (fall through)",
+            Ack05ActionKind.KeyboardChord => (chord ?? JoinFull)(action.Keys ?? []),
+            Ack05ActionKind.MouseWheel => $"Mouse wheel {action.WheelSteps:+#;-#;0}",
+            Ack05ActionKind.OpenTarget => $"Open {action.Target}",
+            Ack05ActionKind.MomentaryLayer => $"Momentary Layer {action.TargetLayer}",
+            Ack05ActionKind.ToggleLayer => $"Toggle Layer {action.TargetLayer}",
+            Ack05ActionKind.TapToggleHoldLayer => $"Tap Toggle / Hold Layer {action.TargetLayer}",
+            Ack05ActionKind.TapHold => FullTapHold(action, profile, chord),
+            _ => action.Kind.ToString(),
+        };
+
+    public static string CompactKeyboardKey(Ack05KeyboardKey key) => key switch
+    {
+        Ack05KeyboardKey.Backspace => "Bksp",
+        Ack05KeyboardKey.Escape => "Esc",
+        Ack05KeyboardKey.LeftControl => "LCtrl",
+        Ack05KeyboardKey.RightControl => "RCtrl",
+        Ack05KeyboardKey.LeftShift => "LShift",
+        Ack05KeyboardKey.RightShift => "RShift",
+        Ack05KeyboardKey.LeftAlt => "LAlt",
+        Ack05KeyboardKey.RightAlt => "RAlt",
+        Ack05KeyboardKey.LeftWindows => "LWin",
+        Ack05KeyboardKey.RightWindows => "RWin",
+        Ack05KeyboardKey.ArrowUp => "Up",
+        Ack05KeyboardKey.ArrowDown => "Down",
+        Ack05KeyboardKey.ArrowLeft => "Left",
+        Ack05KeyboardKey.ArrowRight => "Right",
+        _ => key.ToString(),
+    };
+
+    private static string JoinCompact(IReadOnlyList<Ack05KeyboardKey> keys) => string.Join("+", keys);
+
+    private static string JoinFull(IReadOnlyList<Ack05KeyboardKey> keys) => string.Join(" + ", keys);
+
+    private static Ack05TapHoldDefinition? FindTapHold(Ack05Action action, Ack05Profile? profile) =>
+        profile?.TapHolds.FirstOrDefault(item => string.Equals(
+            item.Id,
+            action.TapHoldId,
+            StringComparison.OrdinalIgnoreCase));
+
+    private static string CompactTapHold(
+        Ack05Action action,
+        Ack05Profile? profile,
+        Func<IReadOnlyList<Ack05KeyboardKey>, string>? chord) =>
+        FindTapHold(action, profile) is { } definition
+            ? $"{CompactTapHoldSlot(definition.OnTap, chord)}/{CompactTapHoldSlot(definition.OnHold, chord)}"
+            : $"TH({action.TapHoldId})";
+
+    private static string CompactTapHoldSlot(
+        Ack05Action action,
+        Func<IReadOnlyList<Ack05KeyboardKey>, string>? chord) => action.Kind switch
+    {
+        Ack05ActionKind.Disabled => "—",
+        Ack05ActionKind.KeyboardChord => chord?.Invoke(action.Keys ?? []) ??
+            string.Join("+", (action.Keys ?? []).Select(CompactKeyboardKey)),
+        Ack05ActionKind.MouseWheel => $"Wh{action.WheelSteps:+#;-#;0}",
+        Ack05ActionKind.OpenTarget => "Open",
+        Ack05ActionKind.MomentaryLayer => $"MO({action.TargetLayer})",
+        Ack05ActionKind.ToggleLayer => $"TG({action.TargetLayer})",
+        _ => CompactAction(action, chord: chord),
+    };
+
+    private static string FullTapHold(
+        Ack05Action action,
+        Ack05Profile? profile,
+        Func<IReadOnlyList<Ack05KeyboardKey>, string>? chord) =>
+        FindTapHold(action, profile) is { } definition
+            ? $"Tap & Hold {definition.Id}: Tap {FullAction(definition.OnTap, chord: chord)} / Hold {FullAction(definition.OnHold, chord: chord)}"
+            : $"Tap & Hold {action.TapHoldId}";
+
     public static string CompactTarget(string? target)
     {
         if (string.IsNullOrWhiteSpace(target))
