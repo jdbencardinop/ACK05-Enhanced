@@ -743,3 +743,50 @@ direct Bluetooth. Record each result as verified, inferred, or unverified.
 11. Record whether macOS shows any secure-input or permission prompts that block
     output in password fields.
 
+## macOS editor phase
+
+### Automated without hardware
+
+```bash
+dotnet workload install macos
+dotnet build src/Ack05Enhanced.Mac -c Release
+APP="src/Ack05Enhanced.Mac/bin/Release/net10.0-macos/ACK05 Enhanced.app"
+codesign --verify --deep --strict "$APP"
+"$APP/Contents/MacOS/ACK05 Enhanced" --snapshot keymap.png --config examples/media-controls.json
+"$APP/Contents/MacOS/ACK05 Enhanced" --snapshot dark.png --appearance dark --select RollerClockwise
+"$APP/Contents/MacOS/ACK05 Enhanced" --snapshot profiles.png --workspace Profiles
+```
+
+Set `ACK05_ENHANCED_RECOVERY_PATH` to a temporary file so snapshots never touch
+the real recovery draft. Expected: 0 build warnings, a valid signature, and
+snapshots with no clipped or overlapping text in both appearances.
+
+Verified on 2026-12-25 on macOS 27.2 arm64 without ACK05 hardware: Debug and
+Release (universal) build with 0 warnings, snapshots render in light and dark,
+and the app launches and loads JSON configurations with output OFF.
+
+### Manual without hardware (pending)
+
+1. File menu: New Default, Open, Open Recent, Save, Save As, Revert to Saved,
+   and Validate; New and Open confirm before discarding edits; the title shows
+   the file and edited state.
+2. Undo/Redo through the Edit menu and Command+Z / Shift+Command+Z.
+3. Capture Shortcut and Open Target sheets accept, cancel, and validate input.
+4. Edit, then quit: the next launch offers the recovery draft.
+5. Profiles: add, rename, remove, and edit process names.
+6. Menu bar item: Open Keymap Editor and Quit work; Output toggle shows the first-use
+   confirmation.
+
+### Hardware phase (pending)
+
+1. Turn Output ON: the app requests Input Monitoring and Accessibility for
+   *ACK05 Enhanced*; after granting, output starts, with a relaunch if macOS
+   requires one.
+2. With `examples/media-controls.json`: roller CW raises and CCW lowers the
+   volume; roller press and K2 toggle play/pause; K1/K3 go to previous/next;
+   K4 mutes.
+3. Close the window with output ON: the app stays in the menu bar and output
+   continues. Quit from the menu bar: output stops with no key held.
+4. Edit a binding while output is ON: the new binding applies immediately.
+5. Repeat the media checks on the receiver and on direct Bluetooth.
+

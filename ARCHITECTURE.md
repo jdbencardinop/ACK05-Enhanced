@@ -30,7 +30,7 @@ Windows output boundary            macOS output boundary
   - shell-delegated Open Target      - NSEvent media keys
                                      - /usr/bin/open Open Target
         |                                  |
-GUI / Probe CLI                     ack05 CLI (macOS)
+GUI / Probe CLI                     AppKit editor + ack05 CLI (macOS)
 ```
 
 The input service can still instantiate the legacy two-layer router for probe
@@ -154,6 +154,33 @@ Map and palette controls retain their child controls across ordinary selection
 changes. Text, selection, capability, and motion state are invalidated only when
 their value actually changes; category/search changes remain the boundary that
 rebuilds Action Palette cards.
+
+### `Ack05Enhanced.Mac`
+
+The native macOS keymap editor and menu bar app, written against the .NET macOS
+AppKit bindings (`net10.0-macos`). It binds the shared `Ack05EditorDocument`,
+editing helpers, action catalog, and label formatting from Core, and drives
+Output ON through `MacAck05Runtime`, so it never parses HID or posts events
+itself. Layout is frame-based custom drawing that mirrors the Instrument
+Workbench: header, profile/layer context bar, hardware-shaped map, inspector,
+action palette, and status bar, with light and dark appearances.
+
+- `EditorWindow` owns document commands (open, save, revert, undo/redo), binding
+  replacement, profile and layer commands, and the debounced recovery draft.
+- `LiveController` owns the single runtime, the first-use confirmation, the
+  Input Monitoring and Accessibility requests, and main-thread marshaling of
+  runtime events. Configuration changes are applied to a running runtime only
+  after validation, as on Windows.
+- `AppDelegate` owns the main menu, the menu bar status item, launch recovery,
+  and quit. Quit persists the recovery draft and disposes the runtime, which
+  releases every held key, before the process exits.
+- `--snapshot <png>` renders the editor offscreen for documentation and CI. It
+  never starts the runtime, opens the device, or posts events.
+
+Tap & Hold, Combos, and Radial Menus are shown read-only with their definition
+counts; their definitions are preserved on save and still run under Output ON.
+The project requires the .NET 10 macOS workload and is built by path, not
+through `Ack05Enhanced.sln`.
 
 ### `Ack05Enhanced.SelfTest`
 

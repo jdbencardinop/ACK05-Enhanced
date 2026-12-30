@@ -60,20 +60,52 @@ raw-mode command and Windows `SendInput` output can be used.
 - XPPen input may still reach the foreground application; system-wide hiding is
   deliberately not configured automatically.
 
-## macOS command-line preview
+## macOS preview
 
-The macOS backend and `ack05` CLI are a source-build preview. The graphical
-editor is Windows-only for now. macOS input and output have **not yet been
-verified with ACK05 hardware**; follow the macOS hardware phase in
-[TEST_PLAN.md](TEST_PLAN.md) before relying on it.
+The macOS keymap editor, backend, and `ack05` CLI are a source-build preview.
+macOS input and output have **not yet been verified with ACK05 hardware**;
+follow the macOS hardware phase in [TEST_PLAN.md](TEST_PLAN.md) before relying
+on it.
 
-### Requirements
+### Keymap editor app
+
+Requirements: macOS 12 or later, the
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), Xcode, and the
+.NET macOS workload.
+
+```bash
+dotnet workload install macos
+dotnet build src/Ack05Enhanced.Mac -c Release
+open "src/Ack05Enhanced.Mac/bin/Release/net10.0-macos/ACK05 Enhanced.app"
+```
+
+If the build reports that Xcode is newer than the workload expects, add
+`-p:ValidateXcodeVersion=false`. The app opens the last configuration, or pass an
+absolute path: `open -a "<path>/ACK05 Enhanced.app" --args "$PWD/examples/media-controls.json"`.
+
+- Output starts OFF. Turning it ON asks once for confirmation, then for **Input
+  Monitoring** and **Accessibility**. These are granted to *ACK05 Enhanced*
+  itself, not the terminal. If output still does not start after enabling them,
+  quit and reopen the app.
+- Local builds are ad-hoc signed, so macOS may ask again after a rebuild. If a
+  permission looks enabled but output does not start, remove the old *ACK05
+  Enhanced* entry in System Settings and grant it again.
+- With output ON, closing the window keeps the app running in the menu bar.
+  Use the menu bar item to reopen the editor, toggle output, or quit. With output
+  OFF, closing the window quits. Quit always stops output and releases held keys.
+- Unsaved edits are kept as a recovery draft and offered on the next launch.
+- Tap & Hold, Combos, and Radial Menus are read-only on macOS; edit them on
+  Windows or in JSON. Their definitions are preserved and still run.
+
+### Command-line tool
+
+#### Requirements
 
 - macOS 12 or later (Apple silicon or Intel)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - An ACK05 connected by USB-C cable (receiver and Bluetooth are unverified)
 
-### Build and verify
+#### Build and verify
 
 ```bash
 dotnet build src/Ack05Enhanced.MacCli -c Release
@@ -87,7 +119,7 @@ ack05 doctor
 installed outside `/usr/local/share/dotnet`, set `DOTNET_ROOT` to that folder
 before running `ack05` directly.
 
-### Permissions
+#### Permissions
 
 macOS grants privacy permissions to the app that launches `ack05`, such as
 Terminal, iTerm, or Ghostty:
@@ -103,7 +135,7 @@ ack05 permissions --request  # show the macOS prompts if undecided
 Enable the terminal in System Settings > Privacy & Security for both, then quit
 and reopen the terminal.
 
-### Run
+#### Run
 
 ```bash
 ack05 list                    # read-only enumeration

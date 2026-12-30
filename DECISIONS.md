@@ -1396,3 +1396,54 @@ Remove the MacOS and MacCli projects. The Core runtime move can stay because
 Windows is unaffected; reverting it requires moving the runtime back into the
 Windows project and restoring its default constructors.
 
+## 2026-12-25: Native AppKit editor for macOS
+
+### Background
+
+The owner wants feature parity between Windows and macOS and likes the simple,
+compact Windows editor. The app should feel native on each system while staying
+recognizably the same tool.
+
+### Options
+
+1. Cross-platform UI (Avalonia or .NET MAUI) shared with Windows.
+2. A SwiftUI app that calls the C# backend through the `ack05` CLI.
+3. A C# AppKit app through the .NET macOS workload that reuses Core directly.
+
+### Decision
+
+Use option 3. The app reproduces the Instrument Workbench layout with
+frame-based custom drawing and AppKit controls, uses system fonts, accent color,
+and light/dark appearances, and binds the same Core document, editing helpers,
+action catalog, and runtime as Windows. It edits the Keymap and Profiles; Tap &
+Hold, Combos, and Radial Menus are read-only and preserved.
+
+macOS-specific behavior: New/Open/Open Recent confirm discarding unsaved edits;
+the last opened file is reopened at launch; closing the window quits when
+output is OFF and hides to the menu bar when output is ON; keys macOS cannot
+send are disabled in the palette unless already bound. A `--snapshot` mode
+renders the editor offscreen for docs and CI and never starts output.
+
+The project targets `net10.0-macos` and is not part of `Ack05Enhanced.sln`,
+because the Windows CI uses the .NET 8 SDK, which cannot restore it
+(NETSDK1147). It is built by path in the macOS workflow.
+
+### Reason
+
+Option 3 keeps one implementation of document editing, validation, and Output
+ON safety, avoids a second language, and still produces a real AppKit app with
+native menus, sheets, and a menu bar item. Option 1 would replace the working
+WinForms UI and look non-native on both systems. Option 2 would duplicate the
+editor model in Swift.
+
+### Impact
+
+macOS builds need Xcode and the macOS workload. Local builds are ad-hoc signed,
+so privacy permissions may need re-granting after rebuilds. Distribution will
+need a Developer ID signature and notarization. All Output ON behavior remains
+unverified until the macOS hardware phase in `TEST_PLAN.md` is completed.
+
+### Rollback
+
+Remove `src/Ack05Enhanced.Mac`, the `app` job in `macos-build.yml`, and its
+documentation. Core and the macOS backend are unaffected.

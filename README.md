@@ -112,14 +112,20 @@ dotnet run --project .\src\Ack05Enhanced.Probe -- run `
 
 ## macOS preview (English)
 
-A macOS backend and the `ack05` command-line tool share the Core keymap engine,
-so the same configuration file works on both systems. They are a source-build
-preview and are **not yet verified with ACK05 hardware**. See
-[INSTALL.md](INSTALL.md#macos-command-line-preview) for permissions and usage.
+A native macOS keymap editor (menu bar app), a macOS backend, and the `ack05`
+command-line tool share the Core keymap engine, so the same configuration file
+works on both systems. They are a source-build preview and are **not yet
+verified with ACK05 hardware**. See [INSTALL.md](INSTALL.md#macos-preview) for
+permissions and usage, and `examples/media-controls.json` for a volume roller
+with play/pause, next, and previous keys.
 
 ```bash
 dotnet build src/Ack05Enhanced.MacCli -c Release
 src/Ack05Enhanced.MacCli/bin/Release/net8.0/ack05 doctor
+
+dotnet workload install macos
+dotnet build src/Ack05Enhanced.Mac -c Release
+open "src/Ack05Enhanced.Mac/bin/Release/net10.0-macos/ACK05 Enhanced.app"
 ```
 
 ## プロジェクト構成
@@ -130,6 +136,7 @@ src/
   Ack05Enhanced.Windows/   HID transport、SendInput
   Ack05Enhanced.MacOS/     macOS IOHID transport、CGEvent output
   Ack05Enhanced.MacCli/    macOS ack05 CLI
+  Ack05Enhanced.Mac/       macOS AppKit keymap editor（menu bar app、preview）
   Ack05Enhanced.App/       Windows Forms keymap editor
   Ack05Enhanced.Probe/     HID / raw report診断CLI
 tests/
