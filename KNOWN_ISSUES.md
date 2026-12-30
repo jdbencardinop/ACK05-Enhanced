@@ -38,3 +38,21 @@ compact-header verification. The current selector measures all five workspaces,
 and default-size Release UI plus active-monitor edge clamping passed. A renewed
 compact-width 125/150/200% pass with the fifth workspace and multi-monitor radial
 placement remains open before release.
+
+## macOS preview limitations
+
+Status: open; hardware verification pending
+
+- ACK05 input and every synthetic output path are untested on real hardware.
+- Only the `ack05` CLI exists; the graphical editor and menu bar app are not yet
+  available on macOS.
+- macOS has no key codes for F21-F24 and no system Stop media key. These keys are
+  skipped; `validate-config` and `run` list them.
+- Letter keys use ANSI key positions. Non-QWERTY layouts such as AZERTY or QWERTZ
+  may produce a different letter than the configured one.
+- Synthetic Caps Lock may not toggle the Caps Lock state.
+- Wheel direction and its interaction with natural scrolling are unverified.
+- The bundled receiver and direct Bluetooth are unverified on macOS.
+- Permissions belong to the launching app, so running `ack05` from a different
+  terminal requires granting that terminal too.
+

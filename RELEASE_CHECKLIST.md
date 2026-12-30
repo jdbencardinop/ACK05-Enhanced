@@ -2,7 +2,7 @@
 
 ## Current preparation status (2026-07-21)
 
-- Local Release build and the 43/43 deterministic self-test have passed.
+- Local Release build and the 50/50 deterministic self-test have passed.
 - The public `46slv/ACK05-Enhanced` repository is connected and its first Windows
   GitHub Actions build/self-test run passed.
 - Public visibility, the `ACK05-Enhanced` repository name, and MIT license are

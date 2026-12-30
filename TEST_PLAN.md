@@ -536,7 +536,7 @@ and physical input.
 Automated self-test coverage includes schema round-trip and validation, Press
 match/fallback, Tap-only, Hold-together, reset release, and Live 10 ms timer
 confirmation, plus all-member MO release and Open Target schema/output safety.
-Current total: 43/43 deterministic tests.
+Current total: 50/50 deterministic tests.
 
 User hardware result, 2026-07-20: the requested output checklist passed, including
 MO and TG layer behavior, non-K1 layer switching, Tap & Hold tap/hold output,
@@ -682,3 +682,64 @@ Verified on 2026-07-18 with the isolated Release build: steps 1-5 passed. The
 restored draft retained `K1 + K2 -> Enter`, Revert removed it, and the following
 restart opened without a recovery prompt. External-change and corrupt-envelope UI
 paths remain manual follow-up.
+
+## macOS backend phase
+
+### Automated without hardware
+
+```bash
+dotnet build tests/Ack05Enhanced.SelfTest -c Release
+dotnet run --project tests/Ack05Enhanced.SelfTest -c Release --no-build
+dotnet build src/Ack05Enhanced.MacCli -c Release
+ack05 doctor
+ack05 list --all
+ack05 foreground
+ack05 permissions
+```
+
+Expected:
+
+- Every `Ack05KeyboardKey` maps to a unique Carbon key code, a modifier, or a
+  media key, except the documented aliases (PrintScreen/ScrollLock/Pause share
+  F13/F14/F15) and the unsupported F21-F24 and MediaStop.
+- Releasing one side of a modifier pair keeps the shared modifier flag while the
+  other side is held.
+- Play/Pause encodes `data1 = 0x100A00` down and `0x100B00` up.
+- The raw-mode buffer is `02 B0 04` padded to 32 bytes.
+- Open Target passes URLs and existing absolute paths to `/usr/bin/open` with no
+  shell, and rejects Windows, relative, `file:`, and missing targets.
+- `doctor` creates keyboard, modifier, scroll, and media events without posting
+  them, and enumerates HID interfaces without opening any.
+
+Verified on 2026-12-25 on macOS 27.2 arm64 without ACK05 hardware: 50/50 tests,
+`doctor` all OK, `list --all` enumerated the built-in keyboard and trackpad, and
+`foreground` matched `NSWorkspace.frontmostApplication`.
+
+### Hardware phase (pending)
+
+Run these in order with a USB-C cable first, then repeat on the receiver and
+direct Bluetooth. Record each result as verified, inferred, or unverified.
+
+1. Grant Input Monitoring and Accessibility to the terminal; `ack05 permissions`
+   reports both Granted.
+2. `ack05 list` shows the ACK05 and exactly one `Vendor raw candidate` with usage
+   `FF0A:0001`. Record every usage pair, transport, and report size.
+3. `ack05 monitor` without raw mode: record whether `02 F0` reports arrive at all
+   and whether XPPen default shortcuts also reach the foreground app.
+4. `ack05 monitor --enable-bitmask`: the `02 B0 04 01` reply appears, then each of
+   K1-K10, the roller center, and both roller directions decode correctly.
+5. Unplug and replug during `ack05 watch --enable-bitmask`: the service reports
+   the disconnect, reconnects, and re-enables raw mode.
+6. `ack05 run` with a media configuration: roller CW/CCW changes volume in the
+   expected direction, and Play/Pause, Next, and Previous control Music or a
+   browser.
+7. A chord such as Command+Z undoes in a text editor; a held Shift on one key
+   plus a letter on another types an uppercase letter.
+8. Wheel output scrolls in the expected direction with natural scrolling on and
+   off.
+9. Application profiles switch when the frontmost app changes.
+10. Hold a modifier key on the ACK05 and unplug it, press Ctrl+C, or send SIGTERM:
+    no key remains held.
+11. Record whether macOS shows any secure-input or permission prompts that block
+    output in password fields.
+

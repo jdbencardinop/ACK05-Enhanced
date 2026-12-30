@@ -1349,3 +1349,50 @@ bundled receiver remain unverified.
 Remove `RollerPress` from the enums, decoder mask, transition mapping, editor map,
 and normalization. Existing JSON files that saved `RollerPress` would then need
 manual removal before loading, so rollback after release requires a migration.
+
+## 2026-12-25: Share the Output ON runtime and add a native macOS backend
+
+### Background
+
+The owner uses the ACK05 on both Windows and macOS and wants the same keymap
+features on both, mainly media keys on the roller and buttons. Community macOS
+tools exist but provide only fixed actions, while this project's layer, Tap &
+Hold, Combo, Radial Menu, and profile logic is already OS-neutral except for the
+runtime that composed it.
+
+### Options
+
+1. Use a separate macOS tool such as `Jayphen/xp-pen` or Karabiner-Elements.
+2. Write a new macOS app and port the keymap logic.
+3. Move the runtime into Core, keep it platform-free behind small adapter
+   interfaces, and add a macOS adapter project using direct P/Invoke.
+
+### Decision
+
+Use option 3. `Ack05LiveRuntime`, `Ack05SyntheticOutput`, and their contracts
+move to Core. Windows and macOS each provide a report source, input injector,
+foreground provider, and target launcher. macOS uses IOHIDDevice, CGEvent,
+NSEvent media keys, CGWindowList, and `/usr/bin/open` with no third-party
+dependencies. Open Target validation accepts absolute paths from either system.
+
+### Reason
+
+One runtime keeps behavior and safety guarantees identical across systems, and
+one configuration file can move between machines. Direct P/Invoke avoids the
+.NET macOS workload for the CLI and keeps the backend testable from any OS.
+
+### Impact
+
+Windows behavior is unchanged; the App and Probe now construct the runtime
+through `WindowsAck05Runtime.Create()`. macOS needs Input Monitoring and
+Accessibility permissions. F21-F24 and MediaStop are unavailable on macOS, and
+letter keys follow ANSI positions. All macOS hardware behavior is unverified
+until the macOS hardware phase in `TEST_PLAN.md` is completed. A macOS GUI is a
+separate follow-up.
+
+### Rollback
+
+Remove the MacOS and MacCli projects. The Core runtime move can stay because
+Windows is unaffected; reverting it requires moving the runtime back into the
+Windows project and restoring its default constructors.
+

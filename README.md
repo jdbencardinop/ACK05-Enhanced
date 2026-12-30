@@ -110,12 +110,26 @@ dotnet run --project .\src\Ack05Enhanced.Probe -- run `
   --enable-bitmask --allow-sendinput
 ```
 
+## macOS preview (English)
+
+A macOS backend and the `ack05` command-line tool share the Core keymap engine,
+so the same configuration file works on both systems. They are a source-build
+preview and are **not yet verified with ACK05 hardware**. See
+[INSTALL.md](INSTALL.md#macos-command-line-preview) for permissions and usage.
+
+```bash
+dotnet build src/Ack05Enhanced.MacCli -c Release
+src/Ack05Enhanced.MacCli/bin/Release/net8.0/ack05 doctor
+```
+
 ## プロジェクト構成
 
 ```text
 src/
-  Ack05Enhanced.Core/      OS非依存のdecode、layer routing、config、action
-  Ack05Enhanced.Windows/   HID transport、SendInput、runtime
+  Ack05Enhanced.Core/      OS非依存のdecode、layer routing、config、action、runtime
+  Ack05Enhanced.Windows/   HID transport、SendInput
+  Ack05Enhanced.MacOS/     macOS IOHID transport、CGEvent output
+  Ack05Enhanced.MacCli/    macOS ack05 CLI
   Ack05Enhanced.App/       Windows Forms keymap editor
   Ack05Enhanced.Probe/     HID / raw report診断CLI
 tests/

@@ -166,6 +166,7 @@ ACK05の物理キー状態を直接読み、Windows上でVial / QMK型のレイ�
 ## 対象
 
 - Windows 10/11 x64、.NET 8 Desktop
+- macOS 12以降（`ack05` CLI preview、実機未検証。GUIはWindowsのみ）
 - ACK05を制作作業用の左手デバイスとして使うユーザー
 - 現行transport: USB-C有線、付属USB receiver
 - Direct Bluetoothは、Windowsでphysical identityを取得できるtransportが未確立

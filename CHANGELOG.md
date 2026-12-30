@@ -2,7 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- macOS command-line preview: the `ack05` tool reads the ACK05 through IOHID and
+  sends keyboard shortcuts, media keys (volume, play/pause, next, previous), and
+  scrolling through CGEvent. It uses the same configuration files and keymap
+  engine as Windows. It has not yet been tested with ACK05 hardware.
+
 ### Changed
+
+- The Output ON runtime now lives in the OS-neutral Core, so Windows and macOS
+  share profile switching, layers, Tap & Hold, Combos, Radial Menus, and
+  panic release.
 
 - Minimize now hides the editor in the Windows system tray. Use the remote icon
   to check status, restore the editor, toggle output, or quit. Closing the
@@ -22,6 +33,9 @@
 
 ### Fixed
 
+- Open Target validation accepts absolute Windows and macOS paths on either
+  system, so a shared configuration loads everywhere and the self-tests pass on
+  macOS. A path for the other system fails at launch with a notification.
 - Radial overlay rendering no longer blends antialiased edges against the
   transparency key, removing colored fringes around external labels and leaders.
 - Radial pointer placement now keeps the complete overlay inside the active

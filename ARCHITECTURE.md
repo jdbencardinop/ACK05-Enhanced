@@ -5,7 +5,7 @@
 ```text
 ACK05 USB / receiver
         |
-Windows HID transport + documented raw-mode opt-in
+Windows or macOS HID transport + documented raw-mode opt-in
         |
 raw report decoder + transition tracker
         |
@@ -23,11 +23,14 @@ profile-aware keymap layer router
         |
 logical action engine
         |
-Windows output boundary
-  - SendInput + pressed-key safety registry
-  - shell-delegated Open Target launcher
+OS-neutral synthetic output registry (Core)
         |
-GUI / Probe CLI
+Windows output boundary            macOS output boundary
+  - SendInput                        - CGEvent keys/modifiers/scroll
+  - shell-delegated Open Target      - NSEvent media keys
+                                     - /usr/bin/open Open Target
+        |                                  |
+GUI / Probe CLI                     ack05 CLI (macOS)
 ```
 
 The input service can still instantiate the legacy two-layer router for probe
@@ -39,9 +42,24 @@ actions after the foreground profile is selected.
 
 ### `Ack05Enhanced.Core`
 
-Contains no Windows APIs. It owns report decoding, physical transition tracking,
+Contains no operating-system APIs. It owns report decoding, physical transition tracking,
 reconnect-session reset events, schema v4 configuration and validation, v1-v3-to-v4
-migration, profile selection, `Ack05KeymapLayerRouter`, and logical actions.
+migration, profile selection, `Ack05KeymapLayerRouter`, logical actions, and the
+Output ON runtime.
+
+`Ack05LiveRuntime` and its internal `ConfiguredAck05InputSink` select the profile,
+then compose the keymap layer router, action engine, and `Ack05SyntheticOutput`
+pressed-key registry. Hosts inject four adapters: `IAck05ReportSourceFactory`,
+`IAck05InputInjector`, `IForegroundProcessProvider`, and an optional
+`IAck05TargetLauncher` (null disables Open Target and raises a notification).
+
+Configuration/profile/disconnect/shutdown changes run panic release before state
+replacement. A held synthetic key therefore receives key-up even if layer or
+profile semantics change while it is down.
+
+`Ack05LiveRuntime` also publishes immutable radial overlay state to the host. The
+state contains labels, action kinds, placement mode, and selected index only;
+hosts do not own the menu-selection state machine.
 
 `Ack05KeymapLayerRouter` owns active momentary/toggled layers for one profile.
 It resolves higher numbered active layers first, skips Transparent, captures the
@@ -61,17 +79,31 @@ leaf action only when the activation input is released.
 ### `Ack05Enhanced.Windows`
 
 Owns HID enumeration/opening, the documented ACK05 raw-mode command, reconnecting
-report source, foreground process lookup, SendInput mapping, and
-`Ack05LiveRuntime`. `ConfiguredAck05InputSink` selects the profile, then composes
-the keymap layer router, action engine, and Windows output registry.
+report source, foreground process lookup, SendInput mapping, and the shell Open
+Target launcher. `WindowsAck05Runtime.Create()` wires them into `Ack05LiveRuntime`.
 
-Configuration/profile/disconnect/shutdown changes run panic release before state
-replacement. A held synthetic key therefore receives key-up even if layer or
-profile semantics change while it is down.
+### `Ack05Enhanced.MacOS`
 
-`Ack05LiveRuntime` also publishes immutable radial overlay state to the App. The
-state contains labels, action kinds, placement mode, and selected index only; the
-Windows layer does not own the menu-selection state machine.
+Owns the macOS adapters through direct P/Invoke, with no third-party packages:
+
+- `MacHidAck05ReportSource` opens the vendor collection with `IOHIDDevice` on a
+  dedicated `CFRunLoop` thread. That thread owns every native resource and
+  releases it after unregistering callbacks. Reports enter an unbounded channel
+  so a release report is never dropped; device removal completes the channel and
+  the shared input service reconnects.
+- `CGEventInputInjector` maps keys to Carbon virtual key codes, posts modifiers as
+  `flagsChanged` events with consistent left/right flag bits, posts media keys as
+  `NSSystemDefined` auxiliary-button events, and posts line scroll events.
+- `MacForegroundProcessProvider` reads the owner of the frontmost normal window
+  through `CGWindowListCopyWindowInfo` and `proc_pidpath`.
+- `OpenCommandTargetLauncher` runs `/usr/bin/open` with an argument list and no
+  shell.
+- `MacAck05Runtime.Create()` wires them into `Ack05LiveRuntime`.
+
+### `Ack05Enhanced.MacCli`
+
+Builds the `ack05` command. It mirrors the Probe's opt-in model and adds
+`permissions` and `doctor` (creates, but never posts, each synthetic event type).
 
 ### `Ack05Enhanced.Probe`
 
@@ -129,7 +161,9 @@ Runs deterministic tests without hardware or a separate test framework. Coverage
 includes legacy routing, schema migration, multilayer precedence, Transparent,
 MO/TG behavior, Tap & Hold, Combo match/fallback/trigger/reset behavior, captured-
 layer key-up, Radial Menu validation/lifecycle/reset behavior, live timer
-confirmation, reconfiguration, and panic release.
+confirmation, reconfiguration, and panic release. macOS key mapping, modifier
+flags, media-key encoding, the raw-mode buffer, and the Open Target launcher are
+tested on every OS; native binding creation runs only on macOS.
 
 ## Configuration boundary
 
@@ -159,12 +193,15 @@ transport interface remains replaceable without changing layer semantics.
 ## Output boundary
 
 Core emits logical keyboard, wheel, and Open Target events only. The action engine
-reference-counts shared modifiers. The Windows adapter independently records injected pressed keys
+reference-counts shared modifiers. `Ack05SyntheticOutput` independently records injected pressed keys
 and releases them in reverse order on normal Up, reset, failure, or dispose. This
-two-level ownership is intentional safety redundancy.
+two-level ownership is intentional safety redundancy. Platform injectors only
+translate one key or wheel event at a time.
 
 Core also emits an OS-independent Open Target event containing one validated
 target string. The Windows adapter expands environment variables and invokes the
-shell `open` verb. Failures become non-fatal runtime notifications and do not
+shell `open` verb. The macOS adapter expands `%NAME%` variables the same way,
+passes only `http`/`https` URLs or existing absolute POSIX paths to `/usr/bin/open`,
+and rejects Windows paths from shared configurations at launch time. Failures become non-fatal runtime notifications and do not
 alter connection state or the pressed-key registry. Reset never repeats or closes
 an already launched target.
