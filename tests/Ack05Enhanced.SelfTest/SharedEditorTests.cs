@@ -217,6 +217,67 @@ internal static class SharedEditorTests
         }
     }
 
+    internal static void ProfileAndLayerEditing()
+    {
+        var configuration = Ack05ConfigurationEditing.Normalize(Ack05Configuration.CreateDefault());
+        var original = configuration.Profiles[0];
+
+        var added = Ack05ConfigurationEditing.AddProfile(configuration, out var addedId);
+        Assert(addedId == "profile-1" && added.Profiles.Length == configuration.Profiles.Length + 1,
+            "add profile should append a uniquely named profile");
+        Assert(Ack05ConfigurationEditing.UniqueProfileId(added) == "profile-2", "profile ids should not collide");
+        Assert(Ack05ConfigurationValidator.Validate(added).Count == 0, "an added profile should be valid");
+
+        var renamed = Ack05ConfigurationEditing.UpdateProfileFields(
+            added, added.Profiles[0], " main ", " Main ", " Photoshop ");
+        Assert(renamed.DefaultProfileId == "main" && renamed.Profiles[0].Name == "Main" &&
+               renamed.Profiles[0].ApplicationMatch?.ProcessName == "Photoshop",
+            "renaming the default profile should trim fields and move the default pointer");
+        var unmatched = Ack05ConfigurationEditing.UpdateProfileFields(
+            renamed, renamed.Profiles[0], "main", "Main", "  ");
+        Assert(unmatched.Profiles[0].ApplicationMatch is null, "a blank process should clear the match");
+
+        var removed = Ack05ConfigurationEditing.RemoveProfile(renamed, renamed.Profiles[0], out var removeError);
+        Assert(removed is not null && removeError is null && removed.DefaultProfileId == "profile-1",
+            "removing the default profile should promote the next one");
+        Assert(Ack05ConfigurationEditing.RemoveProfile(removed!, removed!.Profiles[0], out var lastError) is null &&
+               lastError is not null,
+            "the last profile cannot be removed");
+
+        var withLayer = Ack05ConfigurationEditing.AddLayer(original, out _);
+        Assert(withLayer?.Layers.Length == original.Layers.Length + 1, "add layer should append a layer");
+        var full = original;
+        while (Ack05ConfigurationEditing.AddLayer(full, out _) is { } next)
+        {
+            full = next;
+        }
+
+        Assert(full.Layers.Length == Ack05Configuration.MaximumLayerCount, "layers should stop at the maximum");
+        var shrunk = Ack05ConfigurationEditing.RemoveLastLayer(withLayer!, out _);
+        Assert(shrunk?.Layers.Length == original.Layers.Length, "remove layer should drop the last layer");
+
+        var lastIndex = withLayer!.Layers.Length - 1;
+        var referencing = Ack05ConfigurationEditing.ReplaceBinding(
+            withLayer, 0, Ack05Control.K1, Ack05Action.MomentaryLayer(lastIndex));
+        Assert(Ack05ConfigurationEditing.RemoveLastLayer(referencing, out var referenceError) is null &&
+               referenceError?.Contains("K1", StringComparison.Ordinal) == true,
+            "a referenced layer should not be removable");
+
+        var minimal = Ack05ConfigurationEditing.CloneProfileWithLayers(original, original.Layers.Take(2).ToArray());
+        Assert(Ack05ConfigurationEditing.RemoveLastLayer(minimal, out _) is null, "keep the minimum layer count");
+
+        var withSwitch = new Ack05Configuration
+        {
+            SchemaVersion = configuration.SchemaVersion,
+            DefaultProfileId = configuration.DefaultProfileId,
+            LayerSwitch = new Ack05LayerSwitchSettings(),
+            Profiles = configuration.Profiles,
+        };
+        Assert(Ack05ConfigurationEditing.ReplaceProfile(withSwitch, original, withLayer).LayerSwitch is not null &&
+               Ack05ConfigurationEditing.WithDefaultProfile(withSwitch, original.Id).LayerSwitch is not null,
+            "profile edits should keep layer switch settings");
+    }
+
     internal static void EditorDocument()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"ack05-doc-{Guid.NewGuid():N}");

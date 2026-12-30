@@ -230,6 +230,168 @@ public static class Ack05ConfigurationEditing
         };
 
     /// <summary>
+    /// Renames or rematches a profile, keeping the default profile pointer on it.
+    /// </summary>
+    public static Ack05Configuration UpdateProfileFields(
+        Ack05Configuration configuration,
+        Ack05Profile profile,
+        string id,
+        string name,
+        string? processName)
+    {
+        var updated = CloneProfile(
+            profile,
+            id.Trim(),
+            name.Trim(),
+            string.IsNullOrWhiteSpace(processName) ? null : processName.Trim());
+        var replaced = ReplaceProfile(configuration, profile, updated);
+        return WithDefaultProfile(
+            replaced,
+            string.Equals(configuration.DefaultProfileId, profile.Id, StringComparison.OrdinalIgnoreCase)
+                ? updated.Id
+                : configuration.DefaultProfileId);
+    }
+
+    public static string UniqueProfileId(Ack05Configuration configuration, string prefix = "profile")
+    {
+        var ids = configuration.Profiles
+            .Select(profile => profile.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var index = 1;
+        while (ids.Contains($"{prefix}-{index}"))
+        {
+            index++;
+        }
+
+        return $"{prefix}-{index}";
+    }
+
+    public static Ack05Configuration AddProfile(Ack05Configuration configuration, out string profileId)
+    {
+        profileId = UniqueProfileId(configuration);
+        var profile = new Ack05Profile
+        {
+            Id = profileId,
+            Name = "New Profile",
+            Layers = DefaultLayers(),
+        };
+
+        return new Ack05Configuration
+        {
+            SchemaVersion = configuration.SchemaVersion,
+            DefaultProfileId = configuration.DefaultProfileId,
+            LayerSwitch = configuration.LayerSwitch,
+            Profiles = [.. configuration.Profiles, profile],
+            ExtensionData = configuration.ExtensionData,
+        };
+    }
+
+    /// <summary>
+    /// Removes a profile; returns null with an error when it is the last one.
+    /// </summary>
+    public static Ack05Configuration? RemoveProfile(
+        Ack05Configuration configuration,
+        Ack05Profile profile,
+        out string? error)
+    {
+        if (configuration.Profiles.Length <= 1)
+        {
+            error = "Keep at least one profile.";
+            return null;
+        }
+
+        error = null;
+        var profiles = configuration.Profiles.Where(item => !ReferenceEquals(item, profile)).ToArray();
+        return new Ack05Configuration
+        {
+            SchemaVersion = configuration.SchemaVersion,
+            DefaultProfileId = string.Equals(
+                configuration.DefaultProfileId,
+                profile.Id,
+                StringComparison.OrdinalIgnoreCase)
+                ? profiles[0].Id
+                : configuration.DefaultProfileId,
+            LayerSwitch = configuration.LayerSwitch,
+            Profiles = profiles,
+            ExtensionData = configuration.ExtensionData,
+        };
+    }
+
+    public static Ack05Configuration WithDefaultProfile(Ack05Configuration configuration, string profileId) =>
+        new()
+        {
+            SchemaVersion = configuration.SchemaVersion,
+            DefaultProfileId = profileId,
+            LayerSwitch = configuration.LayerSwitch,
+            Profiles = configuration.Profiles,
+            ExtensionData = configuration.ExtensionData,
+        };
+
+    /// <summary>
+    /// Appends a default layer; returns null with an error at the layer limit.
+    /// </summary>
+    public static Ack05Profile? AddLayer(Ack05Profile profile, out string? error)
+    {
+        if (profile.Layers.Length >= Ack05Configuration.MaximumLayerCount)
+        {
+            error = $"A profile can contain up to {Ack05Configuration.MaximumLayerCount} layers.";
+            return null;
+        }
+
+        error = null;
+        return CloneProfileWithLayers(profile, [.. profile.Layers, NormalizeLayer(null, profile.Layers.Length)]);
+    }
+
+    /// <summary>
+    /// Removes the highest layer unless the minimum is reached or anything still targets it.
+    /// </summary>
+    public static Ack05Profile? RemoveLastLayer(Ack05Profile profile, out string? error)
+    {
+        if (profile.Layers.Length <= Ack05Configuration.MinimumLayerCount)
+        {
+            error = $"Keep at least {Ack05Configuration.MinimumLayerCount} layers.";
+            return null;
+        }
+
+        var index = profile.Layers.Length - 1;
+        error = FindLayerReference(profile, index);
+        return error is null
+            ? CloneProfileWithLayers(profile, profile.Layers.Where(layer => layer.Index != index).ToArray())
+            : null;
+    }
+
+    private static string? FindLayerReference(Ack05Profile profile, int index)
+    {
+        var binding = profile.Layers
+            .SelectMany(layer => layer.Bindings.Select(binding => (layer.Index, binding)))
+            .FirstOrDefault(item => item.binding.Action.TargetLayer == index);
+        if (binding.binding is not null)
+        {
+            return $"Layer {index} is still referenced by Layer {binding.Index} {binding.binding.Control}; remove that layer action first.";
+        }
+
+        if (profile.TapHolds.FirstOrDefault(definition =>
+                definition.OnTap.TargetLayer == index || definition.OnHold.TargetLayer == index) is { } tapHold)
+        {
+            return $"Layer {index} is still referenced by Tap & Hold {tapHold.Id}; change that slot first.";
+        }
+
+        if (profile.Combos.FirstOrDefault(definition =>
+                definition.Layers.Contains(index) || definition.Action.TargetLayer == index) is { } combo)
+        {
+            return $"Layer {index} is still referenced by Combo {combo.Id}; change its scope or output first.";
+        }
+
+        if (profile.RadialMenus.FirstOrDefault(definition =>
+                definition.Segments.Any(segment => segment.Action.TargetLayer == index)) is { } radial)
+        {
+            return $"Layer {index} is still referenced by Radial Menu {radial.Id}; change that segment first.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Replaces <paramref name="previous"/> (matched by reference) and returns a new configuration.
     /// </summary>
     public static Ack05Configuration ReplaceProfile(

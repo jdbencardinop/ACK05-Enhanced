@@ -795,7 +795,7 @@ public static partial class Ack05ConfigurationValidator
         }
     }
 
-    private static bool IsSupportedOpenTarget(string target)
+    public static bool IsSupportedOpenTarget(string target)
     {
         if (target.IndexOfAny(['\0', '\r', '\n']) >= 0)
         {

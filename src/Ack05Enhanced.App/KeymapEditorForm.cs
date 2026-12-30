@@ -1763,30 +1763,12 @@ public sealed partial class KeymapEditorForm : Form
         }
 
         var id = _profileId.Text.Trim();
-        var name = _profileName.Text.Trim();
-        var process = _processName.Text.Trim();
-        var updated = CloneProfile(
+        var updatedConfiguration = UpdateProfileFields(
+            _configuration,
             profile,
             id,
-            name,
-            string.IsNullOrWhiteSpace(process) ? null : process);
-        var profiles = _configuration.Profiles
-            .Select(item => ReferenceEquals(item, profile) ? updated : item)
-            .ToArray();
-
-        var updatedConfiguration = new Ack05Configuration
-        {
-            SchemaVersion = _configuration.SchemaVersion,
-            DefaultProfileId = string.Equals(
-                _configuration.DefaultProfileId,
-                profile.Id,
-                StringComparison.OrdinalIgnoreCase)
-                ? id
-                : _configuration.DefaultProfileId,
-            LayerSwitch = _configuration.LayerSwitch,
-            Profiles = profiles,
-            ExtensionData = _configuration.ExtensionData,
-        };
+            _profileName.Text,
+            _processName.Text);
 
         RecordMutation();
         _configuration = updatedConfiguration;
@@ -1797,23 +1779,7 @@ public sealed partial class KeymapEditorForm : Form
 
     private void AddProfile()
     {
-        var id = UniqueProfileId("profile");
-        var profile = new Ack05Profile
-        {
-            Id = id,
-            Name = "New Profile",
-            Layers = DefaultLayers(),
-        };
-
-        var updatedConfiguration = new Ack05Configuration
-        {
-            SchemaVersion = _configuration.SchemaVersion,
-            DefaultProfileId = _configuration.DefaultProfileId,
-            LayerSwitch = _configuration.LayerSwitch,
-            Profiles = [.. _configuration.Profiles, profile],
-            ExtensionData = _configuration.ExtensionData,
-        };
-
+        var updatedConfiguration = Ack05ConfigurationEditing.AddProfile(_configuration, out var id);
         RecordMutation();
         _configuration = updatedConfiguration;
         ReloadKeepingProfile(id);
@@ -1823,31 +1789,20 @@ public sealed partial class KeymapEditorForm : Form
 
     private void DeleteProfile()
     {
-        if (CurrentProfile() is not { } profile || _configuration.Profiles.Length == 1)
+        if (CurrentProfile() is not { } profile)
         {
-            UpdateStatus("Keep at least one profile.");
             return;
         }
 
-        var profiles = _configuration.Profiles.Where(item => !ReferenceEquals(item, profile)).ToArray();
-        var defaultId = string.Equals(
-            _configuration.DefaultProfileId,
-            profile.Id,
-            StringComparison.OrdinalIgnoreCase)
-            ? profiles[0].Id
-            : _configuration.DefaultProfileId;
+        if (RemoveProfile(_configuration, profile, out var error) is not { } updatedConfiguration)
+        {
+            UpdateStatus(error ?? "Keep at least one profile.");
+            return;
+        }
 
         RecordMutation();
-        _configuration = new Ack05Configuration
-        {
-            SchemaVersion = _configuration.SchemaVersion,
-            DefaultProfileId = defaultId,
-            LayerSwitch = _configuration.LayerSwitch,
-            Profiles = profiles,
-            ExtensionData = _configuration.ExtensionData,
-        };
-
-        ReloadKeepingProfile(defaultId);
+        _configuration = updatedConfiguration;
+        ReloadKeepingProfile(updatedConfiguration.DefaultProfileId);
         RefreshDocumentState();
         ApplyLiveConfigurationIfValid();
     }
@@ -1859,16 +1814,13 @@ public sealed partial class KeymapEditorForm : Form
             return;
         }
 
-        if (profile.Layers.Length >= Ack05Configuration.MaximumLayerCount)
+        if (Ack05ConfigurationEditing.AddLayer(profile, out var error) is not { } updatedProfile)
         {
-            UpdateStatus($"A profile can contain up to {Ack05Configuration.MaximumLayerCount} layers.");
+            UpdateStatus(error!);
             return;
         }
 
         var index = profile.Layers.Length;
-        var updatedProfile = CloneProfileWithLayers(
-            profile,
-            [.. profile.Layers, NormalizeLayer(null, index)]);
         ReplaceProfileAndReload(profile, updatedProfile, index);
         UpdateStatus($"Added Layer {index}. Assign MO({index}) or TG({index}) to any key to reach it.");
     }
@@ -1880,54 +1832,13 @@ public sealed partial class KeymapEditorForm : Form
             return;
         }
 
-        if (profile.Layers.Length <= Ack05Configuration.MinimumLayerCount)
+        if (Ack05ConfigurationEditing.RemoveLastLayer(profile, out var error) is not { } updatedProfile)
         {
-            UpdateStatus($"Keep at least {Ack05Configuration.MinimumLayerCount} layers.");
+            UpdateStatus(error!);
             return;
         }
 
         var index = profile.Layers.Length - 1;
-        var referencing = profile.Layers
-            .SelectMany(layer => layer.Bindings.Select(binding => (layer.Index, binding)))
-            .FirstOrDefault(item => item.binding.Action.TargetLayer == index);
-        if (referencing.binding is not null)
-        {
-            UpdateStatus(
-                $"Layer {index} is still referenced by Layer {referencing.Index} {referencing.binding.Control}; remove that layer action first.");
-            return;
-        }
-
-
-        var definitionReference = profile.TapHolds.FirstOrDefault(definition =>
-            definition.OnTap.TargetLayer == index || definition.OnHold.TargetLayer == index);
-        if (definitionReference is not null)
-        {
-            UpdateStatus(
-                $"Layer {index} is still referenced by Tap & Hold {definitionReference.Id}; change that slot first.");
-            return;
-        }
-
-        var comboReference = profile.Combos.FirstOrDefault(definition =>
-            definition.Layers.Contains(index) || definition.Action.TargetLayer == index);
-        if (comboReference is not null)
-        {
-            UpdateStatus(
-                $"Layer {index} is still referenced by Combo {comboReference.Id}; change its scope or output first.");
-            return;
-        }
-
-        var radialReference = profile.RadialMenus.FirstOrDefault(definition =>
-            definition.Segments.Any(segment => segment.Action.TargetLayer == index));
-        if (radialReference is not null)
-        {
-            UpdateStatus(
-                $"Layer {index} is still referenced by Radial Menu {radialReference.Id}; change that segment first.");
-            return;
-        }
-
-        var updatedProfile = CloneProfileWithLayers(
-            profile,
-            profile.Layers.Where(layer => layer.Index != index).ToArray());
         ReplaceProfileAndReload(profile, updatedProfile, Math.Min(_selectedLayer, index - 1));
         UpdateStatus($"Removed Layer {index}.");
     }
@@ -1939,15 +1850,7 @@ public sealed partial class KeymapEditorForm : Form
     {
         _selectedLayer = selectedLayer;
         RecordMutation();
-        _configuration = new Ack05Configuration
-        {
-            SchemaVersion = _configuration.SchemaVersion,
-            DefaultProfileId = _configuration.DefaultProfileId,
-            Profiles = _configuration.Profiles
-                .Select(profile => ReferenceEquals(profile, previous) ? updated : profile)
-                .ToArray(),
-            ExtensionData = _configuration.ExtensionData,
-        };
+        _configuration = ReplaceProfile(_configuration, previous, updated);
         ReloadKeepingProfile(updated.Id);
         RefreshDocumentState();
         ApplyLiveConfigurationIfValid();
@@ -4230,18 +4133,6 @@ public sealed partial class KeymapEditorForm : Form
                 return;
             }
         }
-    }
-
-    private string UniqueProfileId(string prefix)
-    {
-        var index = 1;
-        var ids = _configuration.Profiles.Select(profile => profile.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        while (ids.Contains($"{prefix}-{index}"))
-        {
-            index++;
-        }
-
-        return $"{prefix}-{index}";
     }
 
     private void UpdateStatus(string message)

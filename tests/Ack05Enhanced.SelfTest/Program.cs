@@ -52,6 +52,7 @@ var tests = new (string Name, Action Run)[]
     ("shared configuration editing", SharedEditorTests.ConfigurationEditing),
     ("shared action formatting", SharedEditorTests.ActionFormatting),
     ("shared config and recovery stores", SharedEditorTests.FileStores),
+    ("shared profile and layer editing", SharedEditorTests.ProfileAndLayerEditing),
     ("shared editor document", SharedEditorTests.EditorDocument),
     ("macOS key map coverage", MacOSTests.KeyMapCoverage),
     ("macOS modifier flags", MacOSTests.ModifierFlags),
