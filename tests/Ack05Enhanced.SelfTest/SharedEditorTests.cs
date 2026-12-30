@@ -217,6 +217,73 @@ internal static class SharedEditorTests
         }
     }
 
+    internal static void EditorDocument()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"ack05-doc-{Guid.NewGuid():N}");
+        try
+        {
+            var document = Ack05EditorDocument.CreateDefault();
+            var changes = 0;
+            document.Changed += (_, _) => changes++;
+            Assert(!document.IsDirty && !document.CanUndo && document.DisplayName == "Untitled",
+                "a new document should be clean");
+
+            var volumeUp = Ack05Action.KeyboardChord(Ack05KeyboardKey.VolumeUp);
+            Assert(
+                document.SetBinding("default", 0, Ack05Control.RollerClockwise, volumeUp, out _) ==
+                Ack05EditResult.Applied,
+                "setting a binding should apply");
+            Assert(document.IsDirty && document.CanUndo && changes == 1, "an edit should dirty the document");
+            Assert(
+                document.SetBinding("default", 0, Ack05Control.RollerClockwise, volumeUp, out _) ==
+                Ack05EditResult.Unchanged,
+                "an identical edit should be a no-op");
+            Assert(changes == 1, "a no-op should not raise Changed");
+
+            Assert(
+                document.SetBinding("default", 0, Ack05Control.K2, Ack05Action.MomentaryLayer(9), out var error) ==
+                Ack05EditResult.Invalid && error is not null,
+                "an invalid edit should be rejected with a message");
+            Assert(
+                document.SetBinding("missing", 0, Ack05Control.K2, volumeUp, out _) == Ack05EditResult.Invalid,
+                "an unknown profile should be rejected");
+
+            Assert(document.Undo() && !document.IsDirty && document.CanRedo, "undo should restore the baseline");
+            Assert(document.Redo() && document.IsDirty, "redo should reapply the edit");
+
+            var path = Path.Combine(directory, "config.json");
+            document.Save(path);
+            Assert(!document.IsDirty && document.Path == path && document.DisplayName == "config.json",
+                "save should clean the document and adopt the path");
+            Assert(!document.HasChangedOnDisk, "a just-saved file should match its fingerprint");
+
+            var reopened = Ack05EditorDocument.Open(path);
+            Assert(
+                Ack05ConfigurationEditing.BindingAction(reopened.Configuration.Profiles[0], 0, Ack05Control.RollerClockwise)
+                    .Keys?.SequenceEqual([Ack05KeyboardKey.VolumeUp]) == true,
+                "a saved binding should reopen");
+
+            document.SetBinding("default", 0, Ack05Control.K3, Ack05Action.MouseWheel(2), out _);
+            var draft = document.CreateRecoveryDraft();
+            var restored = Ack05EditorDocument.FromRecoveryDraft(draft);
+            Assert(restored.IsDirty && restored.Path == path && !restored.CanUndo,
+                "a restored draft should keep its dirty state and path");
+            Assert(restored.RevertToSaved() && !restored.IsDirty && restored.CanUndo,
+                "revert should be an undoable step back to the saved version");
+            Assert(!restored.RevertToSaved(), "reverting a clean document should do nothing");
+
+            File.AppendAllText(path, " ");
+            Assert(document.HasChangedOnDisk, "an external edit should be detected");
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
     private static void Assert(bool condition, string message)
     {
         if (!condition)

@@ -154,6 +154,30 @@ public static class MacKeyCodeMap
         Get(key).Kind != MacKeyKind.Unsupported;
 
     /// <summary>
+    /// Maps a physical macOS virtual key code back to its platform-neutral key, for shortcut
+    /// capture. When several keys share a code (PrintScreen/F13), the earlier enum value wins.
+    /// </summary>
+    public static bool TryGetKey(ushort keyCode, out Ack05KeyboardKey key) =>
+        KeysByCode.TryGetValue(keyCode, out key);
+
+    private static readonly Dictionary<ushort, Ack05KeyboardKey> KeysByCode = BuildKeysByCode();
+
+    private static Dictionary<ushort, Ack05KeyboardKey> BuildKeysByCode()
+    {
+        var keys = new Dictionary<ushort, Ack05KeyboardKey>();
+        foreach (var key in Enum.GetValues<Ack05KeyboardKey>())
+        {
+            var mapping = Get(key);
+            if (mapping.Kind is MacKeyKind.Key or MacKeyKind.Modifier)
+            {
+                keys.TryAdd(mapping.KeyCode, key);
+            }
+        }
+
+        return keys;
+    }
+
+    /// <summary>
     /// Lists keyboard keys used anywhere in the configuration that macOS cannot
     /// produce. Output skips them silently, so hosts should surface this list.
     /// </summary>

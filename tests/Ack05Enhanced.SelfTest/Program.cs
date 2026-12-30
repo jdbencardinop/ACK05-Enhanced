@@ -52,12 +52,14 @@ var tests = new (string Name, Action Run)[]
     ("shared configuration editing", SharedEditorTests.ConfigurationEditing),
     ("shared action formatting", SharedEditorTests.ActionFormatting),
     ("shared config and recovery stores", SharedEditorTests.FileStores),
+    ("shared editor document", SharedEditorTests.EditorDocument),
     ("macOS key map coverage", MacOSTests.KeyMapCoverage),
     ("macOS modifier flags", MacOSTests.ModifierFlags),
     ("macOS media key encoding", MacOSTests.MediaKeyEncoding),
     ("macOS raw mode command", MacOSTests.RawModeCommand),
     ("macOS Open Target launcher", MacOSTests.OpenTargetLauncher),
     ("macOS unsupported key detection", MacOSTests.UnsupportedKeyDetection),
+    ("macOS reverse key lookup", MacOSTests.ReverseKeyLookup),
     ("macOS native bindings (macOS only)", MacOSTests.NativeBindings),
 };
 

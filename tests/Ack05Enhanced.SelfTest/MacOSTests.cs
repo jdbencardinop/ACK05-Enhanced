@@ -229,6 +229,28 @@ internal static class MacOSTests
             Ack05KeyboardKey.MediaStop);
     }
 
+    internal static void ReverseKeyLookup()
+    {
+        foreach (var key in Enum.GetValues<Ack05KeyboardKey>())
+        {
+            var mapping = MacKeyCodeMap.Get(key);
+            if (mapping.Kind is not (MacKeyKind.Key or MacKeyKind.Modifier))
+            {
+                continue;
+            }
+
+            Assert(MacKeyCodeMap.TryGetKey(mapping.KeyCode, out var found), $"{key} code should reverse-map");
+            Assert(MacKeyCodeMap.Get(found).KeyCode == mapping.KeyCode, $"{key} should round-trip by key code");
+        }
+
+        Assert(MacKeyCodeMap.TryGetKey(0x00, out var a) && a == Ack05KeyboardKey.A, "0x00 should be A");
+        Assert(MacKeyCodeMap.TryGetKey(0x37, out var command) && command == Ack05KeyboardKey.LeftWindows,
+            "0x37 should be left Command");
+        Assert(MacKeyCodeMap.TryGetKey(0x69, out var f13) && f13 == Ack05KeyboardKey.F13,
+            "shared PrintScreen/F13 code should prefer F13");
+        Assert(!MacKeyCodeMap.TryGetKey(0xFF, out _), "an unknown code should not map");
+    }
+
     internal static void NativeBindings()
     {
         if (!OperatingSystem.IsMacOS())
