@@ -34,6 +34,7 @@ var tests = new (string Name, Action Run)[]
     ("default configuration round trip", DefaultConfigurationRoundTrip),
     ("action configuration round trip", ActionConfigurationRoundTrip),
     ("Open Target configuration and output", OpenTargetConfigurationAndOutput),
+    ("Windows portable Open Target (Windows only)", WindowsPortableOpenTarget),
     ("unknown configuration fields round trip", UnknownConfigurationFieldsRoundTrip),
     ("future configuration schema rejection", FutureConfigurationSchemaRejection),
     ("invalid configuration rejection", InvalidConfigurationRejection),
@@ -757,6 +758,29 @@ static void ActionConfigurationRoundTrip()
         layerAction.TargetLayer == 1 &&
         layerAction.TapHoldThresholdMs == 275,
         "per-key layer target and threshold should round trip");
+}
+
+static void WindowsPortableOpenTarget()
+{
+    if (!OperatingSystem.IsWindows())
+    {
+        return;
+    }
+
+    const string macTarget = "/Applications/Example.app";
+    Assert(Ack05ConfigurationValidator.IsSupportedOpenTarget(macTarget),
+        "the editor must accept an absolute macOS path on Windows");
+    AssertThrows<ArgumentException>(() => ShellAck05TargetLauncher.CreateStartInfo(macTarget),
+        "Windows must not resolve a macOS path against the current drive");
+    AssertThrows<ArgumentException>(() => ShellAck05TargetLauncher.CreateStartInfo("relative.txt"),
+        "Windows must not open a relative path");
+
+    foreach (var target in new[] { @"C:\Example\File.txt", @"\\server\share\File.txt", "https://example.com" })
+    {
+        var info = ShellAck05TargetLauncher.CreateStartInfo(target);
+        Assert(info.UseShellExecute && info.Verb == "open" && info.FileName == target,
+            "Windows paths and web URLs should retain shell open behavior");
+    }
 }
 
 static void OpenTargetConfigurationAndOutput()

@@ -4,6 +4,10 @@
     <ProjectReference Include="..\Ack05Enhanced.Core\Ack05Enhanced.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ack05Enhanced.SelfTest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

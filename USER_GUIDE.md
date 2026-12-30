@@ -31,7 +31,9 @@ require a later key-up, such as MO and Tap & Hold.
 
 1. Select the key, Tap slot, or Combo output to edit.
 2. Choose **Open Target** in Common or Targets.
-3. Paste an absolute HTTP/HTTPS URL, or browse for a file or folder.
+3. Paste an absolute Windows or macOS path or an HTTP/HTTPS URL. Browse selects
+   a local file or folder. If the path only works on one OS, set it as an
+   override for that OS rather than a Shared binding.
 4. Choose **Use target**. The draft updates immediately; choose Save to persist it.
 5. Turn **Output ON** when you want physical ACK05 presses to open targets.
 

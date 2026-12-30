@@ -7,13 +7,27 @@ public sealed class ShellAck05TargetLauncher : IAck05TargetLauncher
 {
     public void Open(string target)
     {
+        Process.Start(CreateStartInfo(target))?.Dispose();
+    }
+
+    internal static ProcessStartInfo CreateStartInfo(string target)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
         var expandedTarget = Environment.ExpandEnvironmentVariables(target);
-        Process.Start(new ProcessStartInfo
+        var isWebUrl = Uri.TryCreate(expandedTarget, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        if (!isWebUrl && !Path.IsPathFullyQualified(expandedTarget))
+        {
+            throw new ArgumentException(
+                "Open Target requires an absolute Windows path or an HTTP/HTTPS URL on this host.",
+                nameof(target));
+        }
+
+        return new ProcessStartInfo
         {
             FileName = expandedTarget,
             UseShellExecute = true,
             Verb = "open",
-        });
+        };
     }
 }
