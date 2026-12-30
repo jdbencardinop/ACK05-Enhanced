@@ -1,24 +1,23 @@
-using Ack05Enhanced.Core;
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Ack05Enhanced.App;
+namespace Ack05Enhanced.Core;
 
-internal sealed record RecoveryDraft(
+public sealed record Ack05RecoveryDraft(
     string DraftJson,
     string SavedBaselineJson,
     string? SourcePath,
     string? SavedFileFingerprint,
     DateTimeOffset UpdatedAtUtc);
 
-internal static class RecoveryDraftStore
+public static class Ack05RecoveryDraftStore
 {
     private const string DirectoryName = "ACK05 Enhanced";
     private const string FileName = "recovery-draft.json";
     private const string RecoveryPathEnvironmentVariable = "ACK05_ENHANCED_RECOVERY_PATH";
     private static readonly object SyncRoot = new();
 
-    internal static string PathOnDisk
+    public static string PathOnDisk
     {
         get
         {
@@ -32,7 +31,7 @@ internal static class RecoveryDraftStore
         }
     }
 
-    internal static RecoveryDraft? TryLoad(out string? error)
+    public static Ack05RecoveryDraft? TryLoad(out string? error)
     {
         error = null;
         if (!File.Exists(PathOnDisk))
@@ -42,7 +41,7 @@ internal static class RecoveryDraftStore
 
         try
         {
-            var draft = JsonSerializer.Deserialize<RecoveryDraft>(File.ReadAllText(PathOnDisk))
+            var draft = JsonSerializer.Deserialize<Ack05RecoveryDraft>(File.ReadAllText(PathOnDisk))
                 ?? throw new InvalidDataException("Recovery draft is empty.");
             _ = Ack05ConfigurationJson.Deserialize(draft.DraftJson);
             _ = Ack05ConfigurationJson.Deserialize(draft.SavedBaselineJson);
@@ -56,7 +55,7 @@ internal static class RecoveryDraftStore
         }
     }
 
-    internal static void Save(RecoveryDraft draft, Func<bool>? shouldSave = null)
+    public static void Save(Ack05RecoveryDraft draft, Func<bool>? shouldSave = null)
     {
         lock (SyncRoot)
         {
@@ -88,7 +87,7 @@ internal static class RecoveryDraftStore
         }
     }
 
-    internal static void Delete()
+    public static void Delete()
     {
         lock (SyncRoot)
         {
@@ -99,7 +98,7 @@ internal static class RecoveryDraftStore
         }
     }
 
-    internal static string? Fingerprint(string? path)
+    public static string? Fingerprint(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {

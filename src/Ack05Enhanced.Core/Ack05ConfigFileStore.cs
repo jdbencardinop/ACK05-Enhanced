@@ -1,8 +1,6 @@
-using Ack05Enhanced.Core;
+namespace Ack05Enhanced.Core;
 
-namespace Ack05Enhanced.App;
-
-internal static class ConfigFileStore
+public static class Ack05ConfigFileStore
 {
     public static Ack05Configuration Load(string path) =>
         Ack05ConfigurationJson.Deserialize(File.ReadAllText(path));
