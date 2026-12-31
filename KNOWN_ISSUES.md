@@ -44,8 +44,6 @@ placement remains open before release.
 Status: open; hardware verification pending
 
 - ACK05 input and every synthetic output path are untested on real hardware.
-- The macOS editor shows a read-only count of Radial Menus. Their definitions are
-  saved unchanged and still run under Output ON. Edit them on Windows or in JSON.
 - Radial Menus have no on-screen overlay on macOS yet; navigation and leaf
   output still run, and the editor status bar names the highlighted segment.
 - Local builds are ad-hoc signed. macOS may treat each rebuild as a new app and

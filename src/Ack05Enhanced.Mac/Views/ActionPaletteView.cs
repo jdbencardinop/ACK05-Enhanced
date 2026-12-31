@@ -272,6 +272,9 @@ internal sealed class ActionPaletteView : FlippedView
     private void UpdateHint() =>
         _hint.StringValue = _usage switch
         {
+            Ack05ActionUsage.Radial => _enabled
+                ? "Click to set the selected segment on both platforms"
+                : "Create a menu to choose segment actions",
             Ack05ActionUsage.Combo => _enabled
                 ? "Click to set the combo output on both platforms"
                 : "Create a combo to choose its output",

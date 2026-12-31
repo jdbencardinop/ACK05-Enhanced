@@ -24,7 +24,7 @@ internal sealed class EditorWindow
     private readonly ProfilesView _profiles = new();
     private readonly TapHoldWorkspaceView _tapHolds = new();
     private readonly ComboWorkspaceView _combos = new();
-    private readonly PlaceholderView _radials = new();
+    private readonly RadialWorkspaceView _radials = new();
     private readonly LiveController _live;
     private Ack05EditorDocument _document;
     private string _workspace = "Keymap";
@@ -66,7 +66,7 @@ internal sealed class EditorWindow
         _root.AddWorkspace("Keymap", new KeymapWorkspaceView(_map, _inspector, _palette));
         _root.AddWorkspace("Tap & Hold", _tapHolds);
         _root.AddWorkspace("Combos", _combos);
-        _root.AddWorkspace("Radial Menus", new SinglePanelWorkspace(_radials));
+        _root.AddWorkspace("Radial Menus", _radials);
         _root.AddWorkspace("Profiles", new SinglePanelWorkspace(_profiles));
         WireEvents();
 
@@ -112,6 +112,11 @@ internal sealed class EditorWindow
         {
             _combos.Load(_document, CurrentProfile(), _layer);
             _window.MakeFirstResponder(_combos.Map);
+        }
+        else if (name == "Radial Menus")
+        {
+            _radials.Load(_document, CurrentProfile());
+            _window.MakeFirstResponder(_radials.FocusTarget);
         }
     }
 
@@ -332,6 +337,7 @@ internal sealed class EditorWindow
         _root.RemoveLayer.Activated += (_, _) => RemoveLayerCommand();
 
         _combos.StatusChanged += SetStatus;
+        _radials.StatusChanged += SetStatus;
         _tapHolds.StatusChanged += SetStatus;
         _tapHolds.Map.ControlSelected += control =>
         {
@@ -489,7 +495,10 @@ internal sealed class EditorWindow
         {
             _combos.Load(_document, profile, _layer);
         }
-        LoadRadialPlaceholder(profile);
+        else if (_workspace == "Radial Menus")
+        {
+            _radials.Load(_document, profile);
+        }
         RefreshDocumentState();
     }
 
@@ -510,19 +519,6 @@ internal sealed class EditorWindow
             ? dirty ? "Untitled  •  edited" : "Untitled"
             : $"{_document.DisplayName}  •  {(dirty ? "edited" : "saved")}";
     }
-
-    private void LoadRadialPlaceholder(Ack05Profile profile)
-    {
-        const string preserved =
-            "macOS does not edit these yet. Existing definitions are kept, saved, and used by output exactly as " +
-            "configured on Windows. Keys bound to them show their labels on the Keymap.";
-        _radials.Load(
-            "Radial Menus",
-            $"{Count(profile.RadialMenus.Length, "radial menu")} in {profile.Name}.\n\n{preserved}\n\n" +
-            "While output is on, the status bar shows the open radial menu and its selected segment.");
-    }
-
-    private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 
     // Binding editor ------------------------------------------------------------------------
 

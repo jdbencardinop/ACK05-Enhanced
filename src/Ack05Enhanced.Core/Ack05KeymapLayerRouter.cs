@@ -215,7 +215,8 @@ public sealed class Ack05KeymapLayerRouter
             var direction = input.Control == active.Definition.ForwardControl
                 ? 1
                 : input.Control == active.Definition.BackwardControl ? -1 : 0;
-            if (direction != 0)
+            // A press that predates the menu still owns its release.
+            if (direction != 0 && !_presses.ContainsKey(input.Control))
             {
                 events = input.Type is PhysicalEventType.Down or PhysicalEventType.Pulse
                     ? NavigateRadialMenu(active, direction)

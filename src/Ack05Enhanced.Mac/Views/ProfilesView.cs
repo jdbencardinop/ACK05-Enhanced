@@ -135,31 +135,3 @@ internal sealed class ProfilesView : FlippedView
         }
     }
 }
-
-/// <summary>Placeholder for workspaces that macOS does not edit yet.</summary>
-internal sealed class PlaceholderView : FlippedView
-{
-    private readonly NSTextField _title = Theme.Label(string.Empty, Theme.Mono(20), Theme.Ink);
-    private readonly NSTextField _body = Theme.WrappingLabel(string.Empty, Theme.Mono(12));
-
-    internal PlaceholderView()
-    {
-        AddSubview(_title);
-        AddSubview(_body);
-    }
-
-    internal void Load(string title, string body)
-    {
-        _title.StringValue = title;
-        _body.StringValue = body;
-        NeedsLayout = true;
-    }
-
-    protected override void LayoutChildren()
-    {
-        var width = Math.Min((double)Bounds.Width, 680);
-        _title.Frame = new CGRect(0, 6, width, 30);
-        var height = _body.Cell.CellSizeForBounds(new CGRect(0, 0, width, 1000)).Height;
-        _body.Frame = new CGRect(0, 50, width, height);
-    }
-}

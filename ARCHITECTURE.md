@@ -182,8 +182,10 @@ replaces a profile's definition list through the editor document; assigning a
 definition changes only the selected binding scope. The Combos workspace edits
 profile-wide definitions through the same document. The first map pick stays
 local until a second member completes the pair. The header layer previews shared
-bindings, not platform overrides. Radial Menus still show a read-only count;
-their definitions are preserved on save and still run under Output ON.
+bindings, not platform overrides. Radial Menus are profile-wide: the editor
+keeps segment selection local, commits input swaps atomically, and uses
+`AvailableRadialActivations` to check all layers and scopes. Runtime selection
+still appears in the Mac status bar rather than an on-screen overlay.
 The project requires the .NET 11 macOS workload and is built by path, not
 through `Ack05Enhanced.sln`.
 

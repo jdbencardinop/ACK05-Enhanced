@@ -140,6 +140,55 @@ internal static class PortableProfileTests
             "An override's layer target must survive editing from the other OS.");
     }
 
+    internal static void RadialEditing()
+    {
+        var doc = new Ack05EditorDocument(Ack05ConfigurationJson.Deserialize(Configuration));
+        Ack05Profile Profile() => doc.Configuration.Profiles[0];
+        var profile = CloneProfileWithTapHolds(Profile(), [new Ack05TapHoldDefinition { Id = "th0", Name = "Hold" }]);
+        profile = CloneProfileWithCombos(profile, profile.ComboDefaults, [new Ack05ComboDefinition
+        {
+            Id = "combo0", Name = "Combo", Controls = [Ack05Control.K2, Ack05Control.K3], Layers = [1],
+        }]);
+        Check(doc.Apply(ReplaceProfile(doc.Configuration, Profile(), profile), out _) == Ack05EditResult.Applied &&
+            doc.SetBinding("default", 1, Ack05Control.K4, Ack05Action.TapHold("th0"), out _, Ack05Scope.Windows)
+                == Ack05EditResult.Applied &&
+            doc.SetBinding("default", 0, Ack05Control.K5, Ack05Action.TapHold("th0"), out _, Ack05Scope.MacOS)
+                == Ack05EditResult.Applied, "Could not prepare radial reservations.");
+
+        Ack05EditResult SetMenus(params Ack05RadialMenuDefinition[] menus) =>
+            doc.Apply(ReplaceProfile(doc.Configuration, Profile(), CloneProfileWithRadialMenus(Profile(), menus)), out _);
+        static Ack05RadialMenuDefinition Menu(int count) => new()
+        {
+            Id = "radial0", Name = "Playback", ActivationControl = Ack05Control.K1,
+            Position = Ack05RadialMenuPosition.ActiveMonitorCenter, NavigationStep = 3, HoldThresholdMs = 450,
+            Segments = Enumerable.Range(1, count).Select(i => new Ack05RadialMenuSegment
+            {
+                Label = $"Action {i}", Action = i == 1 ? Ack05Action.MouseWheel(-2) : Ack05Action.Disabled(),
+            }).ToArray(),
+        };
+        Check(SetMenus(Menu(8)) == Ack05EditResult.Applied &&
+            AvailableRadialActivations(Profile()) is [Ack05Control.K6, Ack05Control.K7, Ack05Control.K8,
+                Ack05Control.K9, Ack05Control.K10, Ack05Control.RollerPress] &&
+            AvailableRadialActivations(Profile(), "radial0")[0] == Ack05Control.K1,
+            "Activations must skip other menus, combos, pulses and either platform's Tap & Hold bindings.");
+        Check(SetMenus(Menu(4)) == Ack05EditResult.Applied && doc.Undo() && Profile().RadialMenus.Single().Segments.Length == 8 &&
+            SetMenus(Menu(5)) == Ack05EditResult.Invalid && SetMenus(Menu(8)) == Ack05EditResult.Unchanged &&
+            doc.Redo() && Profile().RadialMenus.Single().Segments.Length == 4, "Resize or rejected edit broke history.");
+        Check(SetMenus(Menu(6)) == Ack05EditResult.Applied, "Could not resize to six segments.");
+        doc = Ack05EditorDocument.FromRecoveryDraft(doc.CreateRecoveryDraft());
+        var menu = Profile().RadialMenus.Single();
+        var binding = FindBinding(Profile(), 0, Ack05Control.K1)!;
+        Check(menu is { Position: Ack05RadialMenuPosition.ActiveMonitorCenter, NavigationStep: 3, HoldThresholdMs: 450 } &&
+            menu.Segments.Length == 6 && menu.Segments[0].Action.WheelSteps == -2 &&
+            menu.Segments[5].Label == "Action 6" && Profile().Combos.Single().Id == "combo0" &&
+            binding.Action.Kind == Ack05ActionKind.Copy && binding.ExtensionData!["custom"].GetInt32() == 42 &&
+            binding.ActionFor(Ack05Scope.Windows).Keys!.Single() == Ack05KeyboardKey.F23 &&
+            binding.ActionFor(Ack05Scope.MacOS).Kind == Ack05ActionKind.Disabled,
+            "Recovery lost menu settings, segments, combos or scoped short-press bindings.");
+        Check(SetMenus() == Ack05EditResult.Applied && AvailableRadialActivations(Profile())[0] == Ack05Control.K1 &&
+            doc.Undo() && Profile().RadialMenus.Length == 1, "Delete or Undo left stale activation reservations.");
+    }
+
     internal static void ComboEditing()
     {
         var doc = new Ack05EditorDocument(Ack05ConfigurationJson.Deserialize(Configuration));

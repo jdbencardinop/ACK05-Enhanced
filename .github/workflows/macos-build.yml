@@ -90,6 +90,8 @@ jobs:
           "$app" --snapshot snapshots/tap-hold-dark.png --workspace "Tap & Hold" --config examples/tap-hold-media.json --select K7 --scope macos --appearance dark
           "$app" --snapshot snapshots/combos-empty.png --workspace Combos --config examples/portable-controls.json --select K7 --scope shared --size 1080x720
           "$app" --snapshot snapshots/combos-dark.png --workspace Combos --config examples/combo-media.json --select K7 --scope macos --appearance dark
+          "$app" --snapshot snapshots/radial-empty.png --workspace "Radial Menus" --config examples/portable-controls.json --scope shared --select K7 --size 1080x720
+          "$app" --snapshot snapshots/radial-dark.png --workspace "Radial Menus" --config examples/radial-media.json --scope macos --select K7 --appearance dark
 
       - name: Upload UI snapshots
         if: always()
