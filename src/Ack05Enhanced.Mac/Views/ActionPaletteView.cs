@@ -24,6 +24,7 @@ internal sealed class ActionPaletteView : FlippedView
     private readonly HashSet<Ack05KeyboardKey> _selectedKeys = new();
     private readonly CategorySource _categorySource;
     private Ack05ActionKind? _exclusiveKind;
+    private Ack05ActionUsage _usage;
     private bool _pulseOnly;
     private bool _enabled = true;
     private bool _loading;
@@ -106,8 +107,10 @@ internal sealed class ActionPaletteView : FlippedView
 
     private bool _editingWindows;
 
-    internal void LoadAction(Ack05Action action, Ack05Scope scope)
+    internal void LoadAction(Ack05Action action, Ack05Scope scope, Ack05ActionUsage usage = Ack05ActionUsage.Binding)
     {
+        _usage = usage;
+        UpdateHint();
         var changed = _editingWindows != (scope == Ack05Scope.Windows);
         _editingWindows = scope == Ack05Scope.Windows;
         _selectedKeys.Clear();
@@ -224,8 +227,9 @@ internal sealed class ActionPaletteView : FlippedView
     {
         foreach (var card in _grid.Cards)
         {
-            card.IsSelected = IsSelected(card.Entry);
+            card.IsSelected = _enabled && IsSelected(card.Entry);
             card.IsBlocked = !_enabled || IsBlocked(card.Entry);
+            card.CanDrag = _usage == Ack05ActionUsage.Binding;
         }
     }
 
@@ -262,13 +266,17 @@ internal sealed class ActionPaletteView : FlippedView
         entry.Key is { } key ? _selectedKeys.Contains(key) : _exclusiveKind == entry.Kind;
 
     private bool IsBlocked(Ack05PaletteEntry entry) =>
-        Ack05ActionCatalog.IsBlocked(entry.Kind, Ack05ActionUsage.Binding, _pulseOnly) ||
+        Ack05ActionCatalog.IsBlocked(entry.Kind, _usage, _pulseOnly) ||
         (!_editingWindows && entry.Key is { } key && !Ack05Enhanced.MacOS.MacKeyCodeMap.IsSupported(key) && !_selectedKeys.Contains(key));
 
     private void UpdateHint() =>
-        _hint.StringValue = _enabled
-            ? "Click to assign • drag a selected card onto another key"
-            : "Select a key to choose its action";
+        _hint.StringValue = _usage switch
+        {
+            Ack05ActionUsage.Tap or Ack05ActionUsage.Hold => _enabled
+                ? $"Click to edit {_usage} for every key using this definition"
+                : "Create a definition to choose actions",
+            _ => _enabled ? "Click to assign • drag a selected card onto another key" : "Select a key to choose its action",
+        };
 
     private sealed class CategorySource : NSTableViewSource
     {
@@ -511,9 +519,11 @@ internal sealed class PaletteCardView : NSView, INSDraggingSource
         _dragging = false;
     }
 
+    internal bool CanDrag { get; set; }
+
     public override void MouseDragged(NSEvent theEvent)
     {
-        if (_dragging || !_selected || _blocked)
+        if (!CanDrag || _dragging || !_selected || _blocked)
         {
             return;
         }

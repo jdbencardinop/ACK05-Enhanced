@@ -140,6 +140,45 @@ internal static class PortableProfileTests
             "An override's layer target must survive editing from the other OS.");
     }
 
+    internal static void TapHoldEditing()
+    {
+        var doc = new Ack05EditorDocument(Ack05ConfigurationJson.Deserialize(Configuration));
+        Ack05Profile Profile() => doc.Configuration.Profiles[0];
+        Ack05EditResult SetDefinitions(params Ack05TapHoldDefinition[] definitions)
+        {
+            var profile = Profile();
+            return doc.Apply(ReplaceProfile(doc.Configuration, profile, CloneProfileWithTapHolds(profile, definitions)), out _);
+        }
+        Ack05TapHoldDefinition Playback(int layer, int term) => new()
+        {
+            Id = "th0", Name = "Playback", TappingTermMs = term,
+            InterruptMode = Ack05TapHoldInterruptMode.HoldOnOtherKeyTap,
+            OnTap = Ack05Action.KeyboardChord(Ack05KeyboardKey.MediaPlayPause),
+            OnHold = Ack05Action.MomentaryLayer(layer),
+        };
+        var action = Ack05Action.TapHold("th0");
+        Check(SetDefinitions(Playback(1, 250)) == Ack05EditResult.Applied, "Definition creation failed.");
+        Check(doc.SetBinding("default", 0, Ack05Control.K1, action, out _, Ack05Scope.MacOS) == Ack05EditResult.Applied,
+            "Mac assignment failed.");
+        Check(SetDefinitions() == Ack05EditResult.Invalid, "Deleted a definition used only in an override.");
+        Check(SetDefinitions(Playback(0, 300)) == Ack05EditResult.Invalid, "Allowed targeting the override's own layer.");
+        Check(doc.SetBinding("default", 0, Ack05Control.RollerClockwise, action, out _) == Ack05EditResult.Invalid,
+            "Assigned Tap & Hold to a pulse.");
+        Check(doc.SetBinding("default", 0, Ack05Control.RollerPress, action, out _) == Ack05EditResult.Applied,
+            "Roller press did not accept Tap & Hold.");
+        Check(SetDefinitions(Playback(1, 300)) == Ack05EditResult.Applied && doc.Undo() &&
+            Profile().TapHolds.Single().TappingTermMs == 250 && doc.Redo(), "Definition history was not preserved.");
+        doc = Ack05EditorDocument.FromRecoveryDraft(doc.CreateRecoveryDraft());
+        var binding = FindBinding(Profile(), 0, Ack05Control.K1)!;
+        Check(Profile().TapHolds.Single().TappingTermMs == 300 &&
+            binding.ActionFor(Ack05Scope.MacOS).TapHoldId == "th0" && binding.Action.Kind == Ack05ActionKind.Copy &&
+            binding.ActionFor(Ack05Scope.Windows).Keys!.Single() == Ack05KeyboardKey.F23 &&
+            binding.ExtensionData!["custom"].GetInt32() == 42, "Recovery changed a sibling scope or definition.");
+        Check(doc.SetBinding("default", 0, Ack05Control.K1, null, out _, Ack05Scope.MacOS) == Ack05EditResult.Applied &&
+            doc.SetBinding("default", 0, Ack05Control.RollerPress, Ack05Action.Disabled(), out _) == Ack05EditResult.Applied &&
+            SetDefinitions() == Ack05EditResult.Applied, "Could not remove an unassigned definition.");
+    }
+
     internal static void Migration()
     {
         var legacy = Ack05ConfigurationJson.Deserialize("""

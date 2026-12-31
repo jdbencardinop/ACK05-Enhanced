@@ -83,6 +83,16 @@ internal sealed class DeviceMapView : NSView
     }
 
     private Ack05Scope _scope;
+    private string? _highlightedDefinition;
+
+    internal void HighlightDefinition(string? id)
+    {
+        _highlightedDefinition = id;
+        NeedsDisplay = true;
+    }
+
+    private bool IsAssigned(Ack05Control control) => _highlightedDefinition is not null &&
+        string.Equals(ActionFor(control).TapHoldId, _highlightedDefinition, StringComparison.OrdinalIgnoreCase);
 
     internal void Load(Ack05Profile profile, int layerIndex, Ack05Scope scope)
     {
@@ -458,9 +468,10 @@ internal sealed class DeviceMapView : NSView
         var dropping = _dropTarget == control;
         var hot = _hovered == control || dropping;
         var fill = selected ? Theme.Ink : hot ? Theme.KeyHover : Theme.Raised;
-        var stroke = selected || dropping ? Theme.Ink : Theme.Border;
+        var assigned = IsAssigned(control);
+        var stroke = assigned ? NSColor.ControlAccent : selected || dropping ? Theme.Ink : Theme.Border;
         var radius = (nfloat)Math.Max(8, Math.Min(bounds.Width, bounds.Height) / 7);
-        Theme.FillStroke(bounds, radius, fill, stroke, selected || dropping ? 2.2f : 1.5f);
+        Theme.FillStroke(bounds, radius, fill, stroke, assigned ? 3 : selected || dropping ? 2.2f : 1.5f);
 
         var scale = Math.Min(rect.Width, rect.Height);
         var keySize = Math.Clamp(scale / 3.8, 12, 22);
@@ -492,8 +503,9 @@ internal sealed class DeviceMapView : NSView
             ? Theme.KeyHover
             : Theme.Surface).SetFill();
         innerPath.Fill();
-        Theme.Ink.SetStroke();
-        innerPath.LineWidth = 2;
+        var assigned = IsAssigned(Ack05Control.RollerPress);
+        (assigned ? NSColor.ControlAccent : Theme.Ink).SetStroke();
+        innerPath.LineWidth = assigned ? 3 : 2;
         innerPath.Stroke();
 
         if (_selected == Ack05Control.RollerPress)
@@ -529,6 +541,10 @@ internal sealed class DeviceMapView : NSView
         }
 
         var action = Compact(ActionFor(control));
+        if (bounds.Width < 68 && action != "—")
+        {
+            direction = control == Ack05Control.RollerClockwise ? "↻" : "↺";
+        }
         Theme.DrawText(
             action == "—" ? direction : $"{direction} {action}",
             bounds.Inset(4, 0),

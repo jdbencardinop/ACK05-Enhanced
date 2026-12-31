@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 5,
+  "defaultProfileId": "media",
+  "profiles": [
+    {
+      "id": "media",
+      "name": "Media controls",
+      "tapHolds": [
+        {
+          "id": "th0",
+          "name": "Playback / Layer 1",
+          "tappingTermMs": 250,
+          "interruptMode": "holdOnOtherKeyPress",
+          "onTap": { "kind": "keyboardChord", "keys": ["mediaPlayPause"] },
+          "onHold": { "kind": "momentaryLayer", "targetLayer": 1 }
+        }
+      ],
+      "layers": [
+        {
+          "index": 0,
+          "bindings": [
+            { "control": "rollerClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeUp"] } },
+            { "control": "rollerCounterClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeDown"] } },
+            { "control": "rollerPress", "action": { "kind": "keyboardChord", "keys": ["volumeMute"] } },
+            { "control": "k7", "action": { "kind": "tapHold", "tapHoldId": "th0" } }
+          ]
+        },
+        {
+          "index": 1,
+          "bindings": [
+            { "control": "rollerClockwise", "action": { "kind": "keyboardChord", "keys": ["mediaNext"] } },
+            { "control": "rollerCounterClockwise", "action": { "kind": "keyboardChord", "keys": ["mediaPrevious"] } }
+          ]
+        }
+      ]
+    }
+  ]
+}

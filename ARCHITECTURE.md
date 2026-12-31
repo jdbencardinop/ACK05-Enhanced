@@ -177,7 +177,9 @@ action palette, and status bar, with light and dark appearances.
 - `--snapshot <png>` renders the editor offscreen for documentation and CI. It
   never starts the runtime, opens the device, or posts events.
 
-Tap & Hold, Combos, and Radial Menus are shown read-only with their definition
+Tap & Hold uses the shared action catalog's Tap and Hold restrictions. Editing
+replaces a profile's definition list through the editor document; assigning a
+definition changes only the selected binding scope. Combos and Radial Menus are shown read-only with their definition
 counts; their definitions are preserved on save and still run under Output ON.
 The project requires the .NET 11 macOS workload and is built by path, not
 through `Ack05Enhanced.sln`.

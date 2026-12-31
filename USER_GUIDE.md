@@ -74,9 +74,16 @@ Open **Tap & Hold**, create a reusable definition, then configure:
 - the tapping term;
 - how another key interrupts the pending decision.
 
-Return to Keymap and assign the definition to any K1-K10 key. Definitions that
-are still referenced cannot be deleted. Double Tap and Tap + Hold are planned but
-not implemented in the current slice.
+On macOS, click **New**, switch between **Tap** and **Hold**, and choose actions
+from the library. Select K1–K10 or the roller press on the map, choose the
+layer and scope, then click **Assign**. Rotation has no release event and
+cannot use Tap & Hold. The scope applies to the assignment only: editing a
+definition updates every key that uses it on either platform. Replace all
+references, including platform overrides, before deleting a definition.
+
+In `examples/tap-hold-media.json`, tap K7 to play or pause. Hold K7 for
+250 ms to switch the dial from volume to track selection; release K7 to
+return to volume. Double Tap and Tap + Hold are not yet implemented.
 
 ## Combos
 
