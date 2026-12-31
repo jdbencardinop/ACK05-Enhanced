@@ -9,14 +9,21 @@ scope boundaries.
 1. Complete: .NET 11 and portable v5 JSON profiles in both native editors.
 2. Tap & Hold, Combos and Radial Menus are editable on macOS. The native radial
    overlay and Output OFF preview are implemented; live hardware validation remains.
-3. Separate Bluetooth LE transport work. Direct Bluetooth did not work in a
-   Windows user trial. Do not assume USB vendor HID is available over BLE.
-   Verify the hardware revision, connection behavior and dial click separately
-   on each OS. No automatic driver, pairing or firmware changes.
-   Core decodes synthetic GATT notifications offline. macOS has an opt-in
-   observation diagnostic, not live BLE output. Validate the native link and
-   notification order before considering vendor mode or output. Verify USB
-   cable, receiver and Bluetooth independently before advertising support.
+3. Bluetooth LE: Core decodes synthetic GATT notifications offline. The
+   [Windows Probe](INSTALL.md) (`ble-watch --subscribe`) and
+   [macOS app](ARCHITECTURE.md) (`--ble-observe`) have opt-in diagnostics,
+   not live BLE output. Both change notification settings and require separate
+   authorization. Neither sends vendor commands. Keep Output OFF.
+
+   Direct Bluetooth failed in a Windows trial. Do not assume USB vendor HID is
+   available over BLE. For each OS and hardware revision, verify that service
+   `FFE0` is visible and that the diagnostic subscribes to `0002` before
+   `0003`. A successful subscription does not prove input works. Record
+   whether `0003` reports K1–K10 and Roller Press down/up transitions and
+   pulses in both dial directions. Check reconnect behavior with a key held.
+   Review these results before considering vendor mode or live output.
+   No automatic driver, pairing or firmware changes. Verify the USB cable,
+   receiver and Bluetooth independently before advertising support.
 4. After stabilization, publish self-contained builds with checksums, a
    runtime patch/rebuild policy, signing and macOS notarization.
 
