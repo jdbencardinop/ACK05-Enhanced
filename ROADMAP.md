@@ -6,12 +6,14 @@ scope boundaries.
 
 ## Independent v2 development
 
-1. .NET 11 and portable JSON profiles in both native editors.
-2. Separate Bluetooth LE transport work. Direct Bluetooth did not work in a
+1. Complete: .NET 11 and portable v5 JSON profiles in both native editors.
+2. macOS advanced editing: Tap & Hold is editable. Next: Combos, Radial Menus
+   and the native radial overlay.
+3. Separate Bluetooth LE transport work. Direct Bluetooth did not work in a
    Windows user trial. Do not assume USB vendor HID is available over BLE.
    Verify the hardware revision, connection behavior and dial click separately
    on each OS. No automatic driver, pairing or firmware changes.
-3. Complete the macOS advanced editors and radial overlay. Verify USB cable,
+   Verify USB cable,
    receiver and Bluetooth independently before advertising transport support.
 4. After stabilization, publish self-contained builds with checksums, a
    runtime patch/rebuild policy, signing and macOS notarization.

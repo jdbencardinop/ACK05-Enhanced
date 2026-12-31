@@ -48,6 +48,8 @@ var tests = new (string Name, Action Run)[]
     ("platform override routing and validation", PortableProfileTests.Routing),
     ("platform-specific application matches", PortableProfileTests.Matches),
     ("portable editor scope, recovery and reset", PortableProfileTests.Editing),
+    ("shared Tap & Hold editing and scoped assignment", PortableProfileTests.TapHoldEditing),
+    ("Tap & Hold reassignment preserves scoped action data", PortableProfileTests.TapHoldReassignment),
     ("legacy v4 profile migration", PortableProfileTests.Migration),
     ("portable Open Target validation", PortableProfileTests.OpenTargets),
     ("live runtime lifecycle", () => LiveRuntimeLifecycle().GetAwaiter().GetResult()),

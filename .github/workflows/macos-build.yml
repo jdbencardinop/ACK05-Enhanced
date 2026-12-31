@@ -86,6 +86,8 @@ jobs:
           "$app" --snapshot snapshots/keymap-dark.png --config examples/media-controls.json --select K2 --appearance dark
           "$app" --snapshot snapshots/windows.png --config examples/portable-controls.json --select K7 --scope windows
           "$app" --snapshot snapshots/macos.png --config examples/portable-controls.json --select K7 --scope macos
+          "$app" --snapshot snapshots/tap-hold-empty.png --workspace "Tap & Hold" --config examples/portable-controls.json --select K7 --scope shared --size 1080x720
+          "$app" --snapshot snapshots/tap-hold-dark.png --workspace "Tap & Hold" --config examples/tap-hold-media.json --select K7 --scope macos --appearance dark
 
       - name: Upload UI snapshots
         if: always()

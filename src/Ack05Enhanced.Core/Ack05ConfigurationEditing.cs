@@ -217,13 +217,31 @@ public static class Ack05ConfigurationEditing
         {
             Index = layer.Index,
             Bindings = layer.Bindings
-                .Select(binding => binding.Control != control ? binding
+                .Select(binding => binding.Control != control || IsRepeatTapHold(binding, action, scope) ? binding
                     : scope == Ack05Scope.Shared
                         ? binding with { Action = action ?? throw new ArgumentNullException(nameof(action)) }
                         : binding with { Overrides = Ack05Overrides<Ack05Action>.Set(binding.Overrides, scope, action) })
                 .ToArray(),
             ExtensionData = layer.ExtensionData,
         };
+
+    private static bool IsRepeatTapHold(Ack05Binding binding, Ack05Action? action, Ack05Scope scope)
+    {
+        // Both editors assign a bare reference. Don't discard explicit metadata edits or mask invalid payloads.
+        if (action is not
+            {
+                Kind: Ack05ActionKind.TapHold, TapHoldId: { } id, ExtensionData: null,
+                Keys: null, WheelSteps: null, Target: null, TargetLayer: null, TapHoldThresholdMs: null,
+            })
+        {
+            return false;
+        }
+
+        // An inherited match can still be pinned as an explicit platform override.
+        var stored = scope == Ack05Scope.Shared ? binding.Action : binding.Overrides?.Get(scope);
+        return stored is { Kind: Ack05ActionKind.TapHold } &&
+            string.Equals(stored.TapHoldId, id, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Renames or rematches a profile, keeping the default profile pointer on it.

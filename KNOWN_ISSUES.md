@@ -44,8 +44,7 @@ placement remains open before release.
 Status: open; hardware verification pending
 
 - ACK05 input and every synthetic output path are untested on real hardware.
-- The macOS editor edits the Keymap and Profiles only. Tap & Hold, Combos, and
-  Radial Menus are shown read-only with their counts; existing definitions are
+- The macOS editor shows Combos and Radial Menus as read-only counts. Their definitions are
   saved unchanged and still run under Output ON. Edit them on Windows or in JSON.
 - Radial Menus have no on-screen overlay on macOS yet; navigation and leaf
   output still run, and the editor status bar names the highlighted segment.
@@ -63,4 +62,3 @@ Status: open; hardware verification pending
 - The bundled receiver and direct Bluetooth are unverified on macOS.
 - Permissions belong to the launching app, so running `ack05` from a different
   terminal requires granting that terminal too.
-

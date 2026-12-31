@@ -507,6 +507,23 @@ and physical input.
 
 ## Reusable Tap & Hold (schema v3)
 
+### macOS editor (offline, schema v5)
+
+1. Keep Output OFF. Open `examples/portable-controls.json` at 1080x720.
+   Check that the empty Tap & Hold workspace disables the palette and Assign.
+2. Create and rename a definition. Set Tap to Play/Pause, Hold to MO(1),
+   the term to 250 ms and the interrupt mode to Timeout only. Check slot
+   restrictions and cancel an Open Target sheet without changing the Tap.
+3. Assign to K7 on layer 0 in macOS scope. Confirm the Windows and shared
+   actions remain intact. Check that rotation is unavailable and roller press works.
+4. Check invalid self-targets and deletion while referenced, Undo/Redo,
+   Use shared, and save/reopen a temporary copy. Compare the light and dark
+   snapshots with `examples/tap-hold-media.json` and the empty profile.
+5. In a temporary copy, add `"custom": 42` to K7's Tap & Hold action. Assign
+   the same definition in Shared and confirm the field survives without an
+   undo step. Assign it in an inherited platform scope and check that Undo
+   removes the new override. Repeat the no-op check on an explicit override.
+
 ### Automated
 
 1. Round-trip a definition and `tapHoldId` binding through schema v3 JSON.

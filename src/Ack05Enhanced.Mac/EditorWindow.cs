@@ -22,7 +22,7 @@ internal sealed class EditorWindow
     private readonly InspectorView _inspector = new();
     private readonly ActionPaletteView _palette = new();
     private readonly ProfilesView _profiles = new();
-    private readonly PlaceholderView _tapHolds = new();
+    private readonly TapHoldWorkspaceView _tapHolds = new();
     private readonly PlaceholderView _combos = new();
     private readonly PlaceholderView _radials = new();
     private readonly LiveController _live;
@@ -64,7 +64,7 @@ internal sealed class EditorWindow
         }
 
         _root.AddWorkspace("Keymap", new KeymapWorkspaceView(_map, _inspector, _palette));
-        _root.AddWorkspace("Tap & Hold", new SinglePanelWorkspace(_tapHolds));
+        _root.AddWorkspace("Tap & Hold", _tapHolds);
         _root.AddWorkspace("Combos", new SinglePanelWorkspace(_combos));
         _root.AddWorkspace("Radial Menus", new SinglePanelWorkspace(_radials));
         _root.AddWorkspace("Profiles", new SinglePanelWorkspace(_profiles));
@@ -102,6 +102,11 @@ internal sealed class EditorWindow
         if (name == "Keymap")
         {
             _window.MakeFirstResponder(_map);
+        }
+        else if (name == "Tap & Hold")
+        {
+            _tapHolds.Load(_document, CurrentProfile(), _layer, _control, Scope, preferBinding: true);
+            _window.MakeFirstResponder(_tapHolds.Map);
         }
     }
 
@@ -315,6 +320,14 @@ internal sealed class EditorWindow
         _root.AddLayer.Activated += (_, _) => AddLayerCommand();
         _root.RemoveLayer.Activated += (_, _) => RemoveLayerCommand();
 
+        _tapHolds.StatusChanged += SetStatus;
+        _tapHolds.Map.ControlSelected += control =>
+        {
+            _control = control;
+            _map.SelectedControl = control;
+            LoadSelectedBinding();
+            _tapHolds.SelectTarget(control);
+        };
         _map.ControlSelected += control =>
         {
             _control = control;
@@ -456,6 +469,10 @@ internal sealed class EditorWindow
         _map.SelectedControl = _control;
         LoadSelectedBinding();
         _profiles.Load(profile, IsDefault(profile), configuration.Profiles.Length > 1, Scope);
+        if (_workspace == "Tap & Hold")
+        {
+            _tapHolds.Load(_document, profile, _layer, _control, Scope);
+        }
         LoadPlaceholders(profile);
         RefreshDocumentState();
     }
@@ -483,9 +500,6 @@ internal sealed class EditorWindow
         const string preserved =
             "macOS does not edit these yet. Existing definitions are kept, saved, and used by output exactly as " +
             "configured on Windows. Keys bound to them show their labels on the Keymap.";
-        _tapHolds.Load(
-            "Tap & Hold",
-            $"{Count(profile.TapHolds.Length, "definition")} in {profile.Name}.\n\n{preserved}");
         _combos.Load(
             "Combos",
             $"{Count(profile.Combos.Length, "combo")} in {profile.Name}.\n\n{preserved}");
@@ -654,7 +668,7 @@ internal sealed class EditorWindow
             Ack05ActionKind.MomentaryLayer => $"Layer {target} is active while {title} is held.",
             Ack05ActionKind.ToggleLayer => $"Each press toggles Layer {target} on or off.",
             Ack05ActionKind.TapToggleHoldLayer => $"Tap toggles Layer {target}; hold uses it momentarily.",
-            Ack05ActionKind.TapHold => "Reusable definition; edit its Tap and Hold slots on Windows for now.",
+            Ack05ActionKind.TapHold => "Edit this shared definition in Tap & Hold.",
             Ack05ActionKind.Transparent => "Falls through to the next active lower layer.",
             Ack05ActionKind.Disabled => "This key produces no output on the current layer.",
             Ack05ActionKind.KeyboardChord => "The chord is held and released with the physical key.",

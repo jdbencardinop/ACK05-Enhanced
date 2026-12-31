@@ -154,8 +154,8 @@ internal sealed class WorkbenchView : FlippedView
         WorkspacePicker.SelectedSegment = Array.IndexOf(Workspaces, name);
         var showsLayers = name is "Keymap" or "Tap & Hold" or "Combos" or "Radial Menus";
         _layerLabel.Hidden = Layers.Hidden = AddLayer.Hidden = RemoveLayer.Hidden = !showsLayers;
-        EditScope.Hidden = name is not ("Keymap" or "Profiles");
-        UseShared.Hidden = name != "Keymap";
+        EditScope.Hidden = name is not ("Keymap" or "Tap & Hold" or "Profiles");
+        UseShared.Hidden = name is not ("Keymap" or "Tap & Hold");
         NeedsLayout = true;
     }
 
