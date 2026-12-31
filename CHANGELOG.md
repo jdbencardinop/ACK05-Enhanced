@@ -6,8 +6,6 @@
 
 - macOS Tap & Hold editor with shared definitions, separate Tap and Hold slots,
   timing and interrupt settings, and scoped key or roller-press assignments.
-  Reassigning the same definition in its stored scope preserves custom action
-  fields without adding an undo step.
   `examples/tap-hold-media.json` uses K7 for playback and a track-selection layer.
 - Portable profiles (schema v5): per-key and foreground process overrides,
   Shared / Windows / macOS editing, Use shared reset, and portable Copy, Paste,
@@ -27,6 +25,9 @@
   play/pause, K1/K3 for previous/next track, and K4 for mute.
 
 ### Changed
+
+- In both editors, reassigning the same Tap & Hold definition in its stored
+  scope preserves custom action fields without adding an undo step.
 
 - All projects now target .NET 11. The AppKit deployment minimum is macOS 14.
   Older profiles load into v5; use Save As for compatibility with older editors.

@@ -196,14 +196,30 @@ internal static class PortableProfileTests
             """));
         Ack05Binding Binding() => FindBinding(doc.Configuration.Profiles[0], 0, Ack05Control.K7)!;
         Ack05EditResult Assign(Ack05Scope scope, string id) =>
-            doc.AssignTapHold("default", 0, Ack05Control.K7, id, out _, scope);
+            doc.SetBinding("default", 0, Ack05Control.K7, Ack05Action.TapHold(id), out _, scope);
 
         var original = doc.CreateRecoveryDraft().DraftJson;
         foreach (var scope in new[] { Ack05Scope.Shared, Ack05Scope.Windows, Ack05Scope.MacOS })
         {
+            // WinForms replaces the binding directly; AppKit goes through the document.
+            var profile = doc.Configuration.Profiles[0];
+            var updated = ReplaceBinding(profile, 0, Ack05Control.K7, Ack05Action.TapHold("th0"), scope);
+            Check(Ack05ConfigurationJson.Serialize(ReplaceProfile(doc.Configuration, profile, updated)) == original,
+                $"Direct reassignment lost {scope} action fields.");
             Check(Assign(scope, "th0") == Ack05EditResult.Unchanged && !doc.CanUndo && !doc.IsDirty &&
                 doc.CreateRecoveryDraft().DraftJson == original, $"Reassignment changed {scope} data or history.");
         }
+
+        var invalid = new Ack05Action { Kind = Ack05ActionKind.TapHold, TapHoldId = "th0", WheelSteps = 1 };
+        Check(doc.SetBinding("default", 0, Ack05Control.K7, invalid, out _) == Ack05EditResult.Invalid,
+            "A matching ID masked an invalid payload.");
+        var replacement = new Ack05Action
+        {
+            Kind = Ack05ActionKind.TapHold, TapHoldId = "th0", ExtensionData = Binding().Overrides!.Windows!.ExtensionData,
+        };
+        Check(doc.SetBinding("default", 0, Ack05Control.K7, replacement, out _) == Ack05EditResult.Applied &&
+            Binding().Action.ExtensionData!["custom"].GetInt32() == 43 && doc.Undo(),
+            "A matching ID blocked an explicit action metadata change.");
 
         Check(doc.SetBinding("default", 0, Ack05Control.K7, null, out _, Ack05Scope.MacOS) == Ack05EditResult.Applied &&
             Assign(Ack05Scope.MacOS, "th0") == Ack05EditResult.Applied &&
