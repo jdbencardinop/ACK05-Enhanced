@@ -18,6 +18,8 @@
 	<string>public.app-category.utilities</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>The optional ACK05 Bluetooth diagnostic reads button and dial notifications from a connected remote.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSupportsAutomaticTermination</key>

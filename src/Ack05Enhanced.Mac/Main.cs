@@ -8,7 +8,18 @@ internal static class Program
     {
         NSApplication.Init();
         var app = NSApplication.SharedApplication;
-        app.Delegate = new AppDelegate(args);
+        if (args.Contains("--ble-observe") && args.Length != 1)
+        {
+            Console.Error.WriteLine("--ble-observe must be used alone.");
+            Environment.ExitCode = 2;
+            return;
+        }
+
+        NSApplicationDelegate lifecycle = args is ["--ble-observe"]
+            ? new BleObserverDelegate()
+            : new AppDelegate(args);
+        app.Delegate = lifecycle;
         app.Run();
+        GC.KeepAlive(lifecycle);
     }
 }

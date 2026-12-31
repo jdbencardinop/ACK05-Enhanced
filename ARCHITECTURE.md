@@ -124,6 +124,24 @@ Owns the macOS adapters through direct P/Invoke, with no third-party packages:
   shell.
 - `MacAck05Runtime.Create()` wires them into `Ack05LiveRuntime`.
 
+The macOS app executable accepts `--ble-observe` alone for a single diagnostic
+session (up to 30 seconds). This starts a separate CoreBluetooth delegate,
+not the editor or live runtime. macOS may request Bluetooth permission. It
+requires exactly one already system-connected `FFE0` peripheral with `ACK05`
+as a separate word in its name (spaces, hyphens or underscores separate words).
+It does not scan, choose a stored address or initiate pairing.
+After confirming `0002` notifications it subscribes to `0003`. The observer
+uses Core's transition tracker to print physical transitions and pulses, not
+profile actions or device identifiers. Session end stops observation; a new
+invocation starts fresh. Exit status: 0 for observed state, 1 for no state,
+2 for an error.
+
+This is not validated on hardware. Notification subscriptions change GATT
+notification settings, but the diagnostic never writes a vendor command to
+`0001`. Devices that need a vendor-mode handshake may send no state. Normal
+Bluetooth HID shortcuts can still fire independently of this app. Do not use
+on hardware without separate authorization.
+
 ### `Ack05Enhanced.MacCli`
 
 Builds the `ack05` command. It mirrors the Probe's opt-in model and adds
