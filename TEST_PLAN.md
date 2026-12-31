@@ -239,7 +239,7 @@ or a real remote.
 ### macOS observer: experimental GATT path
 
 Offline: the self-tests use a fake link to check device selection, subscription
-order, state transitions, session end and late callbacks. They do not test
+order, notification counts, state transitions, session end and late callbacks. They do not test
 CoreBluetooth, permission prompts or a real remote.
 
 ### Hardware checklist (separate authorization required)
@@ -259,7 +259,12 @@ Record the OS, hardware revision and any default shortcuts, not device IDs.
 - **macOS:** use the [app executable](ARCHITECTURE.md) with `--ble-observe`
   alone. It requires one already connected `FFE0` peripheral with `ACK05` as
   a separate word in its name. Each run lasts up to 30 seconds. Record the
-  raw state frame count and exit code (0: state observed, 1: no state, 2: error).
+  successful value updates for `0002` and `0003` from each channel's subscription
+  request onward. The `0003` total includes ignored values, early snapshots,
+  streaming snapshots and session-end markers. Only snapshots after subscription
+  confirmation count as `Raw state frames` and can produce `Down`, `Up` or `Pulse`
+  transitions. Record the transition count and exit code (0: streaming snapshot
+  observed, 1: none, 2: error). An unchanged snapshot can yield zero transitions.
 
 1. **Setup:** record whether the diagnostic reaches `ACK05 connected.` on
    Windows or `Subscribed.` on macOS. Both request `0002` before `0003` on
@@ -278,6 +283,24 @@ Record the OS, hardware revision and any default shortcuts, not device IDs.
    retry. On macOS the observer stops; start a fresh run after the system
    reconnects. Record the first events while still held, then release the
    key and verify a fresh press/release cycle. Stop the Probe with Ctrl+C.
+
+### Windows BLE observation
+
+On 2026-12-31 the Windows lead verified the expected notification channels
+and a matching PnP ID on one paired `Shortcut Remote`. Subscription succeeded
+but the first session produced no key or dial events. It did not count callbacks.
+
+A temporary instrumented build based on `f4738b7` then counted eight `0003`
+notifications in 40 seconds: one during 6 seconds idle, three during 14 seconds
+of button testing, two during 14 seconds of dial testing and two during the
+final 6 seconds at rest. All eight had a heartbeat-like prefix. None decoded
+as snapshots or session ends. There were no `0002` callbacks or input transitions.
+Both notification settings started off and both restore operations reported
+success. No vendor command or synthetic input was sent.
+
+This verifies notification delivery on that Windows setup only. It does not
+show that the notifications represented physical input or that vendor mode
+is required. Button releases, dial pulses and held-key reconnect remain unverified.
 
 ### Earlier Windows HID observations
 

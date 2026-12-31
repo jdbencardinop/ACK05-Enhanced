@@ -31,6 +31,10 @@ internal sealed class BleObserverDelegate : NSApplicationDelegate
     {
         _deadline?.Invalidate();
         var observation = _observation!;
+        Console.WriteLine($"Notifications: 0002={observation.Acknowledgements}, 0003={observation.StateNotifications}.");
+        Console.WriteLine($"0003: ignored={observation.IgnoredStates}, early snapshots={observation.EarlySnapshots}, " +
+            $"streaming snapshots={observation.Frames}, session ends={observation.SessionEnds}.");
+        Console.WriteLine($"Input transitions (Down/Up/Pulse): {observation.Transitions}.");
         Console.WriteLine($"Raw state frames: {observation.Frames}.");
         if (observation.Error is { } error)
         {
@@ -121,7 +125,17 @@ internal sealed class CoreBluetoothLink(Action finished) : IMacBleLink
         _device.UpdatedNotificationState += (_, e) => NotificationChanged(e.Characteristic, e.Error);
         _device.UpdatedCharacterteristicValue += (_, e) =>
         {
-            if (!_session.Ended && e.Characteristic == _state)
+            if (_session.Ended)
+            {
+                return;
+            }
+
+            if (e.Characteristic == _ack && e.Error is null)
+            {
+                // Count successful updates without reading the acknowledgement payload.
+                _session.Received(Ack05BleProtocol.Acknowledgement, []);
+            }
+            else if (e.Characteristic == _state)
             {
                 if (e.Error is not null)
                 {
