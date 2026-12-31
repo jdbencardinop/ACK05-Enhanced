@@ -7,7 +7,7 @@ scope boundaries.
 ## Independent v2 development
 
 1. Complete: .NET 11 and portable v5 JSON profiles in both native editors.
-2. macOS advanced editing: Tap & Hold is editable. Next: Combos, Radial Menus
+2. macOS advanced editing: Tap & Hold and Combos are editable. Next: Radial Menus
    and the native radial overlay.
 3. Separate Bluetooth LE transport work. Direct Bluetooth did not work in a
    Windows user trial. Do not assume USB vendor HID is available over BLE.

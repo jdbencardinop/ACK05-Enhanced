@@ -50,6 +50,7 @@ var tests = new (string Name, Action Run)[]
     ("portable editor scope, recovery and reset", PortableProfileTests.Editing),
     ("shared Tap & Hold editing and scoped assignment", PortableProfileTests.TapHoldEditing),
     ("Tap & Hold reassignment preserves scoped action data", PortableProfileTests.TapHoldReassignment),
+    ("shared combo edits preserve history and scoped bindings", PortableProfileTests.ComboEditing),
     ("legacy v4 profile migration", PortableProfileTests.Migration),
     ("portable Open Target validation", PortableProfileTests.OpenTargets),
     ("live runtime lifecycle", () => LiveRuntimeLifecycle().GetAwaiter().GetResult()),

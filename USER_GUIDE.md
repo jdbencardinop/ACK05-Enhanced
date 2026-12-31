@@ -87,16 +87,27 @@ return to volume. Double Tap and Tap + Hold are not yet implemented.
 
 ## Combos
 
-Open **Combos** and create a definition. Select exactly two K1-K10 members on the
-map, choose the layer scope and timing policy, then assign its output from the
-shared Action Palette.
+Open **Combos** and create a definition. Pick two different controls on the
+map (K1–K10 or roller press, not rotation), choose the active layers and
+timing, then select an output from the Action Palette. Combos are shared
+between Windows and macOS; they don't replace the individual key bindings.
+
+On macOS, the top layer selector previews shared bindings and sets the layer
+for **New**. Use **Active Layers** to change where an existing combo works.
+Click the first member again to cancel a pending pick. With keyboard focus on
+the map, use the arrows to move and Space to pick each member. Controls used by
+a Radial Menu are reserved across all layers. Layer 0 is always active, so
+choose a higher layer for a momentary or toggle output.
+
+In `examples/combo-media.json`, K6 and K7 select the previous and next tracks.
+Press them within 80 ms of each other and hold both for 250 ms to play or pause.
 
 Combo candidates are evaluated before their individual bindings. If the pair
 does not match its timing/order/trigger conditions, buffered member events are
 replayed through the normal Tap & Hold and keymap path. Three-key Combos are
 deliberately unsupported.
 
-Keymap shows current-layer Combo badges by default. Use the compact `Combos <count>`
+On Windows, Keymap shows current-layer Combo badges by default. Use the compact `Combos <count>`
 button above the map to hide them; it changes to `Combos OFF`. This is only a view
 preference for the current app session. Combo definitions and recognition remain
 active, and Save/Undo are not affected.

@@ -56,6 +56,8 @@ internal sealed class DeviceMapView : NSView
 
     internal event Action<Ack05Control>? ControlSelected;
 
+    internal event Action<Ack05Control>? MemberPicked;
+
     internal event Action<Ack05Control>? ActionDropped;
 
     public override bool IsFlipped => true;
@@ -84,6 +86,14 @@ internal sealed class DeviceMapView : NSView
 
     private Ack05Scope _scope;
     private string? _highlightedDefinition;
+    private Ack05Control[] _members = [];
+
+    internal void HighlightMembers(Ack05Control[] members)
+    {
+        _members = members;
+        UpdateAccessibility();
+        NeedsDisplay = true;
+    }
 
     internal void HighlightDefinition(string? id)
     {
@@ -91,7 +101,7 @@ internal sealed class DeviceMapView : NSView
         NeedsDisplay = true;
     }
 
-    private bool IsAssigned(Ack05Control control) => _highlightedDefinition is not null &&
+    private bool IsAssigned(Ack05Control control) => _members.Contains(control) || _highlightedDefinition is not null &&
         string.Equals(ActionFor(control).TapHoldId, _highlightedDefinition, StringComparison.OrdinalIgnoreCase);
 
     internal void Load(Ack05Profile profile, int layerIndex, Ack05Scope scope)
@@ -196,6 +206,11 @@ internal sealed class DeviceMapView : NSView
 
     public override void KeyDown(NSEvent theEvent)
     {
+        if (MemberPicked is not null && theEvent.KeyCode is 36 or 49 or 76 && _selected is { } member)
+        {
+            if (!theEvent.IsARepeat) MemberPicked(member);
+            return;
+        }
         var characters = theEvent.CharactersIgnoringModifiers ?? string.Empty;
         if (characters.Length == 1 && char.IsDigit(characters[0]))
         {
@@ -214,7 +229,7 @@ internal sealed class DeviceMapView : NSView
         };
         if (direction is { } vector)
         {
-            Select(Neighbor(vector.X, vector.Y));
+            Select(Neighbor(vector.X, vector.Y), activate: false);
             return;
         }
 
@@ -263,11 +278,12 @@ internal sealed class DeviceMapView : NSView
         return true;
     }
 
-    private void Select(Ack05Control control)
+    private void Select(Ack05Control control, bool activate = true)
     {
         SelectedControl = control;
         NoteFocusRingMaskChanged();
         ControlSelected?.Invoke(control);
+        if (activate) MemberPicked?.Invoke(control);
     }
 
     private void SetHovered(Ack05Control? control)
@@ -560,6 +576,11 @@ internal sealed class DeviceMapView : NSView
                 ? Ack05ActionFormatting.FullAction(ActionFor(control), _profile, keys => Ack05ActionFormatting.PlatformChord(keys, _scope))
                 : MacNames.Full(ActionFor(control), _profile);
             element.AccessibilityLabel = $"{Ack05ActionFormatting.ControlDisplayName(control)}: {label}";
+            var index = Array.IndexOf(_members, control);
+            if (index >= 0)
+            {
+                element.AccessibilityLabel += $", combo member {index + 1}";
+            }
             element.AccessibilitySelected = _selected == control;
             element.AccessibilityFrameInParentSpace = TargetRect(control) ?? CGRect.Empty;
         }

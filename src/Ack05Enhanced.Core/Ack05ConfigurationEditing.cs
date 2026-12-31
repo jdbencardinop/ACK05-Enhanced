@@ -168,6 +168,27 @@ public static class Ack05ConfigurationEditing
             ExtensionData = profile.ExtensionData,
         };
 
+    public static bool IsRadialControl(Ack05Profile profile, Ack05Control control) =>
+        profile.RadialMenus.Any(menu => menu.ActivationControl == control ||
+            menu.ForwardControl == control || menu.BackwardControl == control);
+
+    public static Ack05Control[]? FindFreeComboPair(Ack05Profile profile, int layer)
+    {
+        var keys = BindingControls.Where(c =>
+            c is not (Ack05Control.RollerClockwise or Ack05Control.RollerCounterClockwise) &&
+            !IsRadialControl(profile, c)).ToArray();
+        var used = profile.Combos.Where(c => c.Layers.Contains(layer)).Select(c => c.Controls).ToArray();
+        for (var i = 0; i < keys.Length; i++)
+        {
+            for (var j = i + 1; j < keys.Length; j++)
+            {
+                if (!used.Any(pair => pair.Contains(keys[i]) && pair.Contains(keys[j])))
+                    return [keys[i], keys[j]];
+            }
+        }
+        return null;
+    }
+
     public static Ack05Profile CloneProfileWithCombos(
         Ack05Profile profile,
         Ack05ComboDefaults defaults,

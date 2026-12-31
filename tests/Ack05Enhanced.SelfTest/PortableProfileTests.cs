@@ -140,6 +140,58 @@ internal static class PortableProfileTests
             "An override's layer target must survive editing from the other OS.");
     }
 
+    internal static void ComboEditing()
+    {
+        var doc = new Ack05EditorDocument(Ack05ConfigurationJson.Deserialize(Configuration));
+        Ack05Profile Profile() => doc.Configuration.Profiles[0];
+        var radial = CloneProfileWithRadialMenus(Profile(), [new Ack05RadialMenuDefinition
+        {
+            Id = "menu", Name = "Menu", ActivationControl = Ack05Control.K1,
+            ForwardControl = Ack05Control.K2, BackwardControl = Ack05Control.K3,
+            Segments = Enumerable.Range(1, 4).Select(i => new Ack05RadialMenuSegment { Label = $"Item {i}" }).ToArray(),
+        }]);
+        var reserved = CloneProfileWithCombos(radial, radial.ComboDefaults, [new Ack05ComboDefinition
+        {
+            Id = "existing", Name = "Existing", Controls = [Ack05Control.K5, Ack05Control.K4], Layers = [0],
+        }]);
+        Check(FindFreeComboPair(reserved, 0) is [Ack05Control.K4, Ack05Control.K6] &&
+            FindFreeComboPair(reserved, 1) is [Ack05Control.K4, Ack05Control.K5],
+            "New combo reused a radial control or treated an existing pair as ordered or global.");
+
+        Ack05EditResult SetCombos(params Ack05ComboDefinition[] combos)
+        {
+            var profile = Profile();
+            var updated = CloneProfileWithCombos(profile, new Ack05ComboDefaults { TermMs = 60 }, combos);
+            return doc.Apply(ReplaceProfile(doc.Configuration, profile, updated), out _);
+        }
+        static Ack05ComboDefinition Playback(string id, int layer, bool reverse = false) => new()
+        {
+            Id = id, Name = "Play or pause", Layers = [layer], Ordered = true,
+            Controls = reverse ? [Ack05Control.RollerPress, Ack05Control.K1] : [Ack05Control.K1, Ack05Control.RollerPress],
+            TermMs = reverse ? 80 : null, Trigger = Ack05ComboTrigger.HoldTogether, HoldTermMs = 250,
+            Release = Ack05ComboRelease.AllMembers,
+            Action = Ack05Action.KeyboardChord(Ack05KeyboardKey.MediaPlayPause),
+        };
+        var pair = Playback("combo0", 0);
+        Check(SetCombos(pair) == Ack05EditResult.Applied, "Could not add a roller press combo.");
+        Check(SetCombos(pair, Playback("combo1", 1, true)) == Ack05EditResult.Applied && doc.Undo(),
+            "A pair should be reusable on another layer.");
+        Check(SetCombos(pair, Playback("combo1", 0, true)) == Ack05EditResult.Invalid &&
+            SetCombos(pair) == Ack05EditResult.Unchanged && doc.Redo(), "Rejected or unchanged edits cleared redo.");
+        doc = Ack05EditorDocument.FromRecoveryDraft(doc.CreateRecoveryDraft());
+        var profile = Profile();
+        var binding = FindBinding(profile, 0, Ack05Control.K1)!;
+        Check(profile.ComboDefaults.TermMs == 60 && profile.Combos[0].TermMs is null &&
+            profile.Combos[1] is { Ordered: true, TermMs: 80, HoldTermMs: 250, Release: Ack05ComboRelease.AllMembers } &&
+            profile.Combos[1].Controls[0] == Ack05Control.RollerPress &&
+            binding.ActionFor(Ack05Scope.MacOS).Kind == Ack05ActionKind.Disabled &&
+            binding.ActionFor(Ack05Scope.Windows).Keys!.Single() == Ack05KeyboardKey.F23 &&
+            binding.Action.Kind == Ack05ActionKind.Copy && binding.ExtensionData!["custom"].GetInt32() == 42,
+            "Combo recovery changed timing, order, or individual bindings.");
+        Check(SetCombos() == Ack05EditResult.Applied && doc.Undo() && Profile().Combos.Length == 2,
+            "Undo did not restore deleted combos.");
+    }
+
     internal static void TapHoldEditing()
     {
         var doc = new Ack05EditorDocument(Ack05ConfigurationJson.Deserialize(Configuration));

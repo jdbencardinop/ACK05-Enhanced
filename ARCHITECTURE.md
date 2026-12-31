@@ -179,8 +179,11 @@ action palette, and status bar, with light and dark appearances.
 
 Tap & Hold uses the shared action catalog's Tap and Hold restrictions. Editing
 replaces a profile's definition list through the editor document; assigning a
-definition changes only the selected binding scope. Combos and Radial Menus are shown read-only with their definition
-counts; their definitions are preserved on save and still run under Output ON.
+definition changes only the selected binding scope. The Combos workspace edits
+profile-wide definitions through the same document. The first map pick stays
+local until a second member completes the pair. The header layer previews shared
+bindings, not platform overrides. Radial Menus still show a read-only count;
+their definitions are preserved on save and still run under Output ON.
 The project requires the .NET 11 macOS workload and is built by path, not
 through `Ack05Enhanced.sln`.
 

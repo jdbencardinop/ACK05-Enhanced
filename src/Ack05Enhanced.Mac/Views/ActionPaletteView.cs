@@ -272,6 +272,9 @@ internal sealed class ActionPaletteView : FlippedView
     private void UpdateHint() =>
         _hint.StringValue = _usage switch
         {
+            Ack05ActionUsage.Combo => _enabled
+                ? "Click to set the combo output on both platforms"
+                : "Create a combo to choose its output",
             Ack05ActionUsage.Tap or Ack05ActionUsage.Hold => _enabled
                 ? $"Click to edit {_usage} for every key using this definition"
                 : "Create a definition to choose actions",
