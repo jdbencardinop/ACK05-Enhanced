@@ -69,6 +69,9 @@
 
 ### Fixed
 
+- On Windows, **+ New** skips reserved controls when choosing a Combo pair or
+  a Radial Menu activation key. If you pick a reserved second Combo member,
+  the editor keeps your first selection.
 - Disconnecting or stopping no longer acts like a deliberate release of a
   pending tap, Combo member or radial selection. Held output is still released.
 - Releasing a navigation key held before a Radial Menu opened now releases its
