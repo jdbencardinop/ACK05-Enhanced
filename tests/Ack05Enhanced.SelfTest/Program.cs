@@ -78,6 +78,8 @@ var tests = new (string Name, Action Run)[]
     ("macOS modifier flags", MacOSTests.ModifierFlags),
     ("macOS media key encoding", MacOSTests.MediaKeyEncoding),
     ("macOS raw mode command", MacOSTests.RawModeCommand),
+    ("macOS BLE observation lifecycle", MacBleTests.Lifecycle),
+    ("macOS BLE notifications and session boundaries", MacBleTests.Notifications),
     ("macOS Open Target launcher", MacOSTests.OpenTargetLauncher),
     ("macOS unsupported key detection", MacOSTests.UnsupportedKeyDetection),
     ("macOS reverse key lookup", MacOSTests.ReverseKeyLookup),

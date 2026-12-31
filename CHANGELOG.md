@@ -23,6 +23,10 @@
   sends keyboard shortcuts, media keys (volume, play/pause, next, previous), and
   scrolling through CGEvent. It uses the same configuration files and keymap
   engine as Windows. It has not yet been tested with ACK05 hardware.
+- Separate from the offline Core decoder, the experimental macOS app
+  `--ble-observe` diagnostic subscribes to notifications on one already
+  connected ACK05. No vendor command, profile or synthetic output.
+  Not hardware-validated. Normal startup still uses HID.
 - macOS keymap editor preview: a native AppKit app with the same Instrument
   Workbench layout as Windows, in light and dark appearances. It edits the
   Keymap, Tap & Hold, Combos, Radial Menus and Profiles, supports undo/redo, recovery drafts, Open Recent, and
