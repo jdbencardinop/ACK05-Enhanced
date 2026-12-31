@@ -223,11 +223,18 @@ device owner does not have the bundled receiver, so this phase is blocked on har
 
 ### Windows Probe: experimental GATT path
 
-Offline: `ble-watch` without `--subscribe`, or with any extra option, must
-exit with code 2 before discovery. The self-tests use a fake connection to
-check subscription order, ignored notifications, repeated pulses, held bits,
-all-up, short and full session ends, overflow, cancellation, partial setup
-and fresh input after reconnect. They do not exercise WinRT or a real remote.
+Offline: `ble-watch` accepts only `--subscribe` or `--subscribe --shortcut-remote`.
+Missing, reversed, duplicated or unrelated options must exit with code 2
+before discovery. Self-tests use synthetic endpoint properties and fake
+connections. Check that the two name rules never fall back to each other.
+For `Shortcut Remote`, require a single paired match even if only one of
+several is connected. Reject a disconnected or changed endpoint and require
+a matching PnP ID on each connection before either subscription.
+
+The tests also check subscription order, ignored notifications, repeated
+pulses, held bits, all-up, short and full session ends, overflow, cancellation,
+partial setup and fresh input after reconnect. They do not exercise WinRT
+or a real remote.
 
 ### macOS observer: experimental GATT path
 
@@ -243,8 +250,12 @@ or firmware, or send vendor commands.
 Use a harmless foreground window: default HID shortcuts may still fire.
 Record the OS, hardware revision and any default shortcuts, not device IDs.
 
-- **Windows:** follow the [Probe instructions](INSTALL.md#experimental-windows-bluetooth-diagnostic)
-  for one already paired ACK05. `ble-watch --subscribe` retries until Ctrl+C.
+- **Windows:** unplug both cable and receiver. Follow the
+  [Probe instructions](INSTALL.md#experimental-windows-bluetooth-diagnostic)
+  for the paired device's name. For `Shortcut Remote`, confirm **Connected**
+  and use the explicit `--shortcut-remote` option after `--subscribe`.
+  Record model-check failures separately from silence after subscription.
+  Both Windows commands retry until Ctrl+C.
 - **macOS:** use the [app executable](ARCHITECTURE.md) with `--ble-observe`
   alone. It requires one already connected `FFE0` peripheral with `ACK05` as
   a separate word in its name. Each run lasts up to 30 seconds. Record the

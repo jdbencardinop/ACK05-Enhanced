@@ -209,5 +209,21 @@ The experimental Windows Probe follows the
 [published BLE notes](https://github.com/LiveNL/ack05d/blob/2b5502d993fa7255bad841e2d2a734316353202b/docs/PROTOCOL.md)
 for subscription order: acknowledgements first, state second. It only changes
 client notification settings with explicit `--subscribe`. It does not perform
-the vendor-mode handshake. Device discovery, notifications and physical input
-on Windows remain unverified. Do not infer support from synthetic tests.
+the vendor-mode handshake.
+
+**Observed on Windows:** one paired, connected remote appeared as
+`Shortcut Remote`, without an `ACK05` token. The default paired-device query
+returned the entry but the additional `Pairing.IsPaired` filter dropped it.
+An association endpoint query explicitly requesting pairing and connection
+flags returned both as true. We specified the endpoint kind and requested
+the flags together, so this comparison does not isolate which change mattered.
+It did not test GATT.
+
+**Experimental:** `--shortcut-remote` selects only that exact label, not other
+generic names. Besides the expected service and channels, the Probe requires
+one Device Information service and one readable PnP ID on the same connection.
+It checks the seven-byte value for a USB-IF source and the ACK05 vendor and
+product in little-endian order. Product version can vary. See
+[Device Information Service 1.2, section 3.9](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/DIS_v1.2/out/en/index-en.html).
+This is a model check, not authentication. Availability of that value,
+notification delivery and physical input remain unverified on Windows.

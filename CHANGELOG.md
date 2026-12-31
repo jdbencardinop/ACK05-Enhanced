@@ -69,6 +69,13 @@
 
 ### Fixed
 
+- The Windows Bluetooth Probe now requests pairing status explicitly.
+  If Windows lists the remote as `Shortcut Remote`, use
+  `ble-watch --subscribe --shortcut-remote`. The Probe checks the connected
+  device's model before subscribing. Bluetooth input is still unverified.
+- On Windows, **+ New** skips reserved controls when choosing a Combo pair or
+  a Radial Menu activation key. If you pick a reserved second Combo member,
+  the editor keeps your first selection.
 - Disconnecting or stopping no longer acts like a deliberate release of a
   pending tap, Combo member or radial selection. Held output is still released.
 - Releasing a navigation key held before a Radial Menu opened now releases its

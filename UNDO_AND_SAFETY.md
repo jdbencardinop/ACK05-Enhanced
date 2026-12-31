@@ -30,8 +30,11 @@ the output sink's final chance to release held input.
 - Reconnecting raw-mode watch sends that command once per successful vendor
   collection connection.
 - The separate Windows `ble-watch --subscribe` diagnostic opts in to Bluetooth
-  notification settings on each connection. It attempts to restore only settings
-  it enabled. It never sends a vendor command or injects input.
+  notification settings on each connection. Adding `--shortcut-remote` allows
+  the Probe to open a paired, connected device with that exact name and read
+  its model before subscribing. A missing or mismatched model prevents both
+  subscriptions. The Probe attempts to restore only settings it enabled.
+  It never sends a vendor command or injects input.
 - No vendor command is sent to standard keyboard, mouse, digitizer, direct Bluetooth, or
   unidentified collections.
 - Driver installation, driver stopping, HidHide configuration, firmware changes,

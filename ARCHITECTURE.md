@@ -101,7 +101,13 @@ Target launcher. `WindowsAck05Runtime.Create()` wires them into `Ack05LiveRuntim
 `WindowsBleReportSource` is an experimental input source for the Windows Probe
 only. Its connection interface keeps WinRT out of the cross-platform self-test
 build. The Probe uses the Windows SDK projection selected by its target
-framework. It subscribes to acknowledgements before state, never forwards
+framework. It requests pairing and connection flags on Bluetooth LE
+association endpoints. `WindowsBleDiscovery` selects one paired match by
+the requested name rule. Only `--shortcut-remote` selects the generic name.
+It pins the first unique match for that watch, requires a connection and
+checks the model on the same GATT link before subscribing, including on retry.
+
+The Probe subscribes to acknowledgements before state, never forwards
 acknowledgements, and never writes the vendor command channel. Disconnect,
 session end and queue overflow invalidate the entire queue. Each reconnect
 gets new subscriptions and a new input session.

@@ -9,25 +9,17 @@ using Configuration = Windows.Devices.Bluetooth.GenericAttributeProfile.GattClie
 
 namespace Ack05Enhanced.Probe;
 
-internal sealed class WindowsBleReportSourceFactory : IAck05ReportSourceFactory
+internal sealed class WindowsBleReportSourceFactory(WindowsBleDiscovery discovery) : IAck05ReportSourceFactory
 {
     public async ValueTask<IAck05ReportSource?> TryOpenAsync(CancellationToken cancellationToken)
     {
         var paired = await DeviceInformation.FindAllAsync(
-            BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)).AsTask(cancellationToken);
-        var candidates = paired.Where(info => info.Pairing.IsPaired &&
-            info.Name.Split(' ', '-', '_').Contains("ACK05", StringComparer.OrdinalIgnoreCase)).ToArray();
-        if (candidates.Length == 0)
-        {
-            return null;
-        }
-        if (candidates.Length != 1)
-        {
-            throw new IOException("Multiple paired ACK05 devices. Cannot choose a BLE device safely.");
-        }
-
-        var connection = await WindowsGattConnection.ConnectAsync(candidates[0].Id, cancellationToken);
-        return await WindowsBleReportSource.OpenAsync(connection, cancellationToken);
+            BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
+            [WindowsBleEndpoint.PairedProperty, WindowsBleEndpoint.ConnectedProperty],
+            DeviceInformationKind.AssociationEndpoint).AsTask(cancellationToken);
+        var endpoints = paired.Select(info =>
+            WindowsBleEndpoint.FromProperties(info.Id, info.Name, info.Properties));
+        return await discovery.TryOpenAsync(endpoints, WindowsGattConnection.ConnectAsync, cancellationToken);
     }
 }
 
@@ -52,7 +44,7 @@ internal sealed class WindowsGattConnection : IWindowsBleConnection
     public event Action<ushort, ReadOnlyMemory<byte>>? Notification;
     public event Action<Exception?>? Closed;
 
-    internal static async Task<WindowsGattConnection> ConnectAsync(
+    internal static async Task<IWindowsBleConnection> ConnectAsync(
         string deviceId, CancellationToken cancellationToken)
     {
         var device = await BluetoothLEDevice.FromIdAsync(deviceId).AsTask(cancellationToken)
@@ -96,6 +88,45 @@ internal sealed class WindowsGattConnection : IWindowsBleConnection
             }
             device.Dispose();
             throw;
+        }
+    }
+
+    public async ValueTask<byte[]> ReadPnpIdAsync(CancellationToken cancellationToken)
+    {
+        var result = await _device.GetGattServicesForUuidAsync(
+            GattServiceUuids.DeviceInformation, BluetoothCacheMode.Uncached).AsTask(cancellationToken);
+        var services = result.Services;
+        try
+        {
+            Check(result.Status, "find the Device Information service");
+            if (services.Count != 1)
+            {
+                throw new IOException("Expected one Device Information service for Shortcut Remote.");
+            }
+
+            var ids = await services[0].GetCharacteristicsForUuidAsync(
+                GattCharacteristicUuids.PnpId, BluetoothCacheMode.Uncached).AsTask(cancellationToken);
+            Check(ids.Status, "find the PnP ID");
+            if (ids.Characteristics.Count != 1 ||
+                !ids.Characteristics[0].CharacteristicProperties.HasFlag(GattCharacteristicProperties.Read))
+            {
+                throw new IOException("Expected one readable PnP ID for Shortcut Remote.");
+            }
+
+            var read = await ids.Characteristics[0].ReadValueAsync(
+                BluetoothCacheMode.Uncached).AsTask(cancellationToken);
+            Check(read.Status, "read the PnP ID");
+            using var reader = DataReader.FromBuffer(read.Value);
+            var bytes = new byte[reader.UnconsumedBufferLength];
+            reader.ReadBytes(bytes);
+            return bytes;
+        }
+        finally
+        {
+            foreach (var service in services ?? [])
+            {
+                service.Dispose();
+            }
         }
     }
 

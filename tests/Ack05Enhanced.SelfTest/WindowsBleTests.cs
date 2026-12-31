@@ -3,6 +3,132 @@ using Ack05Enhanced.Windows;
 
 internal static class WindowsBleTests
 {
+    internal static void Discovery()
+    {
+        foreach (var options in new string[][]
+        {
+            [], ["--shortcut-remote"], ["--shortcut-remote", "--subscribe"],
+            ["--subscribe", "--subscribe"], ["--subscribe", "--enable-bitmask"],
+            ["--subscribe", "--shortcut-remote", "--allow-sendinput"],
+        })
+        {
+            Check(WindowsBleDiscovery.FromOptions(options) is null, "Accepted invalid BLE options.");
+        }
+
+        var normal = WindowsBleDiscovery.FromOptions(["--subscribe"])!;
+        var shortcut = WindowsBleDiscovery.FromOptions(["--subscribe", "--shortcut-remote"])!;
+        Check(!normal.ShortcutRemote && shortcut.ShortcutRemote, "Selected the wrong discovery mode.");
+
+        var flags = new Dictionary<string, object>
+        {
+            ["System.Devices.Aep.IsPaired"] = true,
+            ["System.Devices.Aep.IsConnected"] = true,
+        };
+        var remote = WindowsBleEndpoint.FromProperties("one", "Shortcut Remote", flags);
+        var named = new WindowsBleEndpoint("two", "XP-Pen-ack05_BT", true, false);
+        Check(normal.Select([remote]) is null && shortcut.Select([named]) is null, "Unexpected name fallback.");
+        Check(normal.Select([remote, named]) == "two", "Lost existing token or required a connection.");
+        Check(normal.Select([named with { Name = "ACK050" }, named with { Name = "XACK05" }]) is null,
+            "Matched a partial model name.");
+        Check(shortcut.Select([remote with { Name = "My Shortcut Remote" }]) is null, "Matched a partial alias.");
+        Check(shortcut.Select([remote with { IsPaired = false }]) is null, "Matched an unpaired alias.");
+        Check(normal.Select([named with { IsPaired = false }]) is null, "Matched an unpaired model.");
+        flags.Remove("System.Devices.Aep.IsPaired");
+        Check(shortcut.Select([WindowsBleEndpoint.FromProperties("one", remote.Name, flags)]) is null,
+            "Missing pairing flag was accepted.");
+        flags["System.Devices.Aep.IsPaired"] = true;
+        flags["System.Devices.Aep.IsConnected"] = "true";
+        Refuse(shortcut, WindowsBleEndpoint.FromProperties("one", remote.Name, flags));
+        Refuse(shortcut, remote with { Id = "replacement" });
+        Refuse(normal, named, named with { Id = "three" });
+        Refuse(shortcut, remote, remote with { Id = "three", IsConnected = false });
+        Check(shortcut.Select([named, remote]) == "one", "Missed the paired and connected alias.");
+        Check(shortcut.Select([]) is null, "Did not wait after disconnect.");
+        Refuse(shortcut, remote with { Id = "other" });
+        Check(shortcut.Select([remote with { Name = "SHORTCUT REMOTE" }]) == "one", "Lost the original remote.");
+
+        static void Refuse(WindowsBleDiscovery discovery, params WindowsBleEndpoint[] endpoints)
+        {
+            try
+            {
+                discovery.Select(endpoints);
+            }
+            catch (IOException)
+            {
+                return;
+            }
+            throw new InvalidOperationException("Did not refuse an ambiguous, disconnected or changed device.");
+        }
+    }
+
+    internal static async Task ModelVerification()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var shortcut = WindowsBleDiscovery.FromOptions(["--subscribe", "--shortcut-remote"])!;
+        var remote = new WindowsBleEndpoint("one", "Shortcut Remote", true, true);
+        var named = new WindowsBleEndpoint("two", "ACK05", true, false);
+        var normal = WindowsBleDiscovery.FromOptions(["--subscribe"])!;
+        var conventional = new Connection();
+        await using (var source = await normal.TryOpenAsync([remote, named], (id, _) =>
+        {
+            Check(id == named.Id, "Opened the wrong device.");
+            return Task.FromResult<IWindowsBleConnection>(conventional);
+        }, timeout.Token))
+        {
+            Check(source is not null && conventional.ModelReads == 0, "Unexpected model check on ACK05.");
+        }
+        await Throws<IOException>(shortcut.TryOpenAsync([remote, remote with { Id = "other" }],
+            (_, _) => throw new InvalidOperationException("Opened an ambiguous device."), timeout.Token).AsTask());
+
+        byte[] model = [2, (byte)(HidDeviceInfo.Ack05VendorId & 255), (byte)(HidDeviceInfo.Ack05VendorId >> 8),
+            (byte)(HidDeviceInfo.Ack05ProductId & 255), (byte)(HidDeviceInfo.Ack05ProductId >> 8), 0, 1];
+        foreach (var invalid in new byte[][]
+        {
+            [], model[..6], [.. model, 0], [1, .. model[1..]], [2, 0, 0, .. model[3..]],
+            [.. model[..3], 0, 0, 0, 1],
+        })
+        {
+            var mismatch = new Connection { OnReadModel = () => invalid };
+            await Throws<IOException>(Open(mismatch));
+            CheckRejected(mismatch);
+        }
+
+        var failed = new Connection { OnReadModel = () => throw new IOException("Read failed.") };
+        await Throws<IOException>(Open(failed));
+        CheckRejected(failed);
+        var closed = new Connection();
+        closed.OnReadModel = () => { closed.Disconnect(); return model; };
+        await Throws<IOException>(Open(closed));
+        CheckRejected(closed);
+
+        var matching = new Connection { OnReadModel = () => model };
+        await using (await Open(matching))
+        {
+            Check(matching.ModelReads == 1 && matching.Subscriptions.SequenceEqual(new ushort[] { 2, 3 }),
+                "Expected model verification followed by both subscriptions.");
+        }
+
+        var reconnect = new Connection { OnReadModel = () => [] };
+        await Throws<IOException>(Open(reconnect));
+        CheckRejected(reconnect);
+
+        var canceled = new Connection();
+        canceled.OnReadModel = () => { timeout.Cancel(); return model; };
+        await Throws<OperationCanceledException>(Open(canceled));
+        CheckRejected(canceled);
+
+        Task<WindowsBleReportSource?> Open(Connection link) =>
+            shortcut.TryOpenAsync([named, remote], (id, _) =>
+            {
+                Check(id == remote.Id, "Opened a different device in alias mode.");
+                return Task.FromResult<IWindowsBleConnection>(link);
+            }, timeout.Token).AsTask();
+
+        static void CheckRejected(Connection link) =>
+            Check(link.ModelReads == 1 && link.Subscriptions.Count == 0 && link.Disposals == 1 && link.Detached,
+                "Unverified remote was subscribed or leaked.");
+    }
+
     internal static async Task Notifications()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -155,11 +281,20 @@ internal static class WindowsBleTests
         public event Action<ushort, ReadOnlyMemory<byte>>? Notification;
         public event Action<Exception?>? Closed;
         internal List<ushort> Subscriptions { get; } = [];
+        internal Func<byte[]>? OnReadModel { get; set; }
+        internal int ModelReads { get; private set; }
         internal Action<ushort>? OnSubscribe { get; set; }
         internal int Disposals { get; private set; }
         internal bool Detached => Notification is null && Closed is null;
         internal void Send(byte[] frame, ushort channel = 3) => Notification?.Invoke(channel, frame);
         internal void Disconnect() => Closed?.Invoke(null);
+
+        public ValueTask<byte[]> ReadPnpIdAsync(CancellationToken cancellationToken)
+        {
+            ModelReads++;
+            return ValueTask.FromResult(OnReadModel?.Invoke() ??
+                throw new InvalidOperationException("Unexpected PnP ID read."));
+        }
 
         public ValueTask SubscribeAsync(ushort characteristic, CancellationToken cancellationToken)
         {
