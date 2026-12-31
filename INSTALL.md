@@ -31,16 +31,34 @@ The editor still uses HID. This diagnostic **writes notification settings**.
 It does not pair devices, enable vendor mode, launch targets or inject input.
 Default shortcuts from the remote may still reach the foreground app.
 
-Only if you intend to subscribe, run:
+Unplug the USB cable and receiver for a Bluetooth-only test. Check the name in
+**Settings > Bluetooth & devices**. Only run the matching command if you
+intend to subscribe.
+
+**Name contains `ACK05`** as a separate word (spaces, hyphens or underscores):
 
 ```powershell
 dotnet run --project .\src\Ack05Enhanced.Probe -c Release -- ble-watch --subscribe
 ```
 
-The Probe looks for a paired device with `ACK05` as a separate word in its
-name and checks for the expected Bluetooth service and notification channels.
-It refuses ambiguous matches. If the remote streams state, expect Down/Up
-events for keys and Roller Press, and one Pulse per reported dial step.
+**Name is exactly `Shortcut Remote`** and Windows shows **Connected**:
+
+```powershell
+dotnet run --project .\src\Ack05Enhanced.Probe -c Release -- ble-watch --subscribe --shortcut-remote
+```
+
+The second command opens the matching device to check its Bluetooth services
+and read its Plug and Play (PnP) ID. It will not subscribe unless the model
+matches the ACK05. It repeats this check on reconnect and refuses to switch
+to a different device. Not all remotes may expose this information.
+
+Each command requires one paired device matching its name rule, with the
+expected service and notification channels. Neither tries the other name.
+If the name is different, stop. If the Probe keeps reporting a setup error,
+press Ctrl+C and record the reason without device identifiers.
+
+If the remote streams state, expect Down/Up events for keys and Roller Press,
+and one Pulse per reported dial step.
 Some revisions may require a vendor command that this diagnostic never sends.
 A connection alone does not confirm working input.
 

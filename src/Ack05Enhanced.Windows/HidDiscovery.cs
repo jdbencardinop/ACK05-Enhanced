@@ -159,7 +159,8 @@ public static class HidDiscovery
             return null;
         }
 
-        if (attributes.VendorId != 0x28BD || attributes.ProductId != 0x0202)
+        if (attributes.VendorId != HidDeviceInfo.Ack05VendorId ||
+            attributes.ProductId != HidDeviceInfo.Ack05ProductId)
         {
             return null;
         }

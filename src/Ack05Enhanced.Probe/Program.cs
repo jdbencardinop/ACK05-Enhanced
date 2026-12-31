@@ -296,9 +296,10 @@ static async Task<int> WatchAsync(string[] options)
 
 static async Task<int> BleWatchAsync(string[] options)
 {
-    if (options is not ["--subscribe"])
+    var discovery = WindowsBleDiscovery.FromOptions(options);
+    if (discovery is null)
     {
-        Console.Error.WriteLine("ble-watch requires --subscribe and accepts no other options.");
+        Console.Error.WriteLine("ble-watch requires --subscribe, optionally followed by --shortcut-remote.");
         Console.Error.WriteLine("This writes Bluetooth notification settings, not vendor commands.");
         return 2;
     }
@@ -312,8 +313,10 @@ static async Task<int> BleWatchAsync(string[] options)
         cancellation.Cancel();
     };
     var service = new Ack05InputService(
-        new WindowsBleReportSourceFactory(),
-        new ConsoleAck05InputSink("a paired ACK05 Bluetooth device"),
+        new WindowsBleReportSourceFactory(discovery),
+        new ConsoleAck05InputSink(discovery.ShortcutRemote
+            ? "a paired and connected Shortcut Remote"
+            : "a paired ACK05 Bluetooth device"),
         new Ack05InputServiceOptions(TimeSpan.FromSeconds(3), useKeymapLayers: true));
     await service.RunAsync(cancellation.Token);
     return 0;
@@ -436,6 +439,8 @@ static int ShowHelp()
     Console.WriteLine("  watch                             reconnecting read-only vendor monitor");
     Console.WriteLine("  watch --enable-bitmask            reconnect and re-enable known raw mode");
     Console.WriteLine("  ble-watch --subscribe             experimental Bluetooth watch; writes notification settings only");
+    Console.WriteLine("  ble-watch --subscribe --shortcut-remote");
+    Console.WriteLine("                                    check connected Shortcut Remote model before subscribing");
     Console.WriteLine("  run --config <path> --enable-bitmask --allow-sendinput [--allow-target-launch]");
     Console.WriteLine("                                    run one profile; target launch is separately opt-in");
     Console.WriteLine("  raw-input                         observe ACK05 Windows Raw Input events");

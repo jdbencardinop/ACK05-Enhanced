@@ -7,6 +7,7 @@ internal interface IWindowsBleConnection : IAsyncDisposable
 {
     event Action<ushort, ReadOnlyMemory<byte>>? Notification;
     event Action<Exception?>? Closed;
+    ValueTask<byte[]> ReadPnpIdAsync(CancellationToken cancellationToken);
     ValueTask SubscribeAsync(ushort characteristic, CancellationToken cancellationToken);
 }
 
@@ -30,23 +31,28 @@ internal sealed class WindowsBleReportSource : IAck05ReportSource
     public int InputReportLength => Ack05BleProtocol.StateFrameLength;
 
     internal static async ValueTask<WindowsBleReportSource> OpenAsync(
-        IWindowsBleConnection connection, CancellationToken cancellationToken)
+        IWindowsBleConnection connection, CancellationToken cancellationToken, bool verifyModel = false)
     {
         var source = new WindowsBleReportSource(connection);
         try
         {
+            if (verifyModel)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var pnpId = await connection.ReadPnpIdAsync(cancellationToken);
+                if (!WindowsBleDiscovery.MatchesAck05(pnpId))
+                {
+                    throw new IOException("Shortcut Remote did not report the expected ACK05 model.");
+                }
+                source.ThrowIfEnded();
+            }
+
             // Some revisions do not stream state unless acknowledgements are subscribed first.
             foreach (var id in new[] { Ack05BleProtocol.Acknowledgement, Ack05BleProtocol.State })
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await connection.SubscribeAsync(id, cancellationToken);
-                lock (source._sync)
-                {
-                    if (source._ended)
-                    {
-                        throw source._failure ?? new IOException("BLE session ended during subscription.");
-                    }
-                }
+                source.ThrowIfEnded();
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -56,6 +62,17 @@ internal sealed class WindowsBleReportSource : IAck05ReportSource
         {
             await source.DisposeAsync();
             throw;
+        }
+    }
+
+    private void ThrowIfEnded()
+    {
+        lock (_sync)
+        {
+            if (_ended)
+            {
+                throw _failure ?? new IOException("BLE session ended during setup.");
+            }
         }
     }
 

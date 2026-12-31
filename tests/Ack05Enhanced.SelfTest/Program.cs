@@ -42,6 +42,8 @@ var tests = new (string Name, Action Run)[]
     ("action configuration round trip", ActionConfigurationRoundTrip),
     ("Open Target configuration and output", OpenTargetConfigurationAndOutput),
     ("Windows portable Open Target (Windows only)", WindowsPortableOpenTarget),
+    ("Windows BLE discovery and consent", WindowsBleTests.Discovery),
+    ("Windows BLE model verification before subscription", () => WindowsBleTests.ModelVerification().GetAwaiter().GetResult()),
     ("Windows BLE notification stream", () => WindowsBleTests.Notifications().GetAwaiter().GetResult()),
     ("Windows BLE session boundaries", () => WindowsBleTests.SessionBoundaries().GetAwaiter().GetResult()),
     ("Windows BLE subscription cleanup", () => WindowsBleTests.SubscriptionCleanup().GetAwaiter().GetResult()),

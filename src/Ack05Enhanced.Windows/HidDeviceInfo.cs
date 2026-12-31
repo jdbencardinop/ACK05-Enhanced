@@ -11,7 +11,10 @@ public sealed record HidDeviceInfo(
     string? Manufacturer,
     string? Product)
 {
-    public bool IsAck05 => VendorId == 0x28BD && ProductId == 0x0202;
+    internal const ushort Ack05VendorId = 0x28BD;
+    internal const ushort Ack05ProductId = 0x0202;
+
+    public bool IsAck05 => VendorId == Ack05VendorId && ProductId == Ack05ProductId;
 
     public bool IsAck05VendorCollection =>
         IsAck05 && UsagePage == 0xFF0A && Usage == 0x0001;
