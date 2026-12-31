@@ -198,8 +198,16 @@ Status: inferred from public source code; not yet verified on hardware.
   default shortcuts are then also delivered, must be recorded during hardware
   testing.
 - That app reads direct Bluetooth through GATT service `FFE0`, characteristic
-  `0003`, instead of HID. ACK05 Enhanced does not implement this path.
+  `0003`, instead of HID.
 - ACK05 Enhanced sends raw mode with `IOHIDDeviceSetReport` (output report ID
   `0x02`, buffer starting with the report ID, as hidapi does on macOS). This is
   unverified.
 
+## Windows Bluetooth LE diagnostic
+
+The experimental Windows Probe follows the
+[published BLE notes](https://github.com/LiveNL/ack05d/blob/2b5502d993fa7255bad841e2d2a734316353202b/docs/PROTOCOL.md)
+for subscription order: acknowledgements first, state second. It only changes
+client notification settings with explicit `--subscribe`. It does not perform
+the vendor-mode handshake. Device discovery, notifications and physical input
+on Windows remain unverified. Do not infer support from synthetic tests.

@@ -29,7 +29,10 @@ the output sink's final chance to release held input.
 - Only explicit `--enable-bitmask` may send the documented ACK05 command.
 - Reconnecting raw-mode watch sends that command once per successful vendor
   collection connection.
-- No command is sent to standard keyboard, mouse, digitizer, direct Bluetooth, or
+- The separate Windows `ble-watch --subscribe` diagnostic opts in to Bluetooth
+  notification settings on each connection. It attempts to restore only settings
+  it enabled. It never sends a vendor command or injects input.
+- No vendor command is sent to standard keyboard, mouse, digitizer, direct Bluetooth, or
   unidentified collections.
 - Driver installation, driver stopping, HidHide configuration, firmware changes,
   and pairing changes are outside automatic application behavior.

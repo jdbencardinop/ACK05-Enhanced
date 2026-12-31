@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Ack05Enhanced.Probe" />
     <InternalsVisibleTo Include="Ack05Enhanced.SelfTest" />
   </ItemGroup>
 

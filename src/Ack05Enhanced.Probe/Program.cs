@@ -18,6 +18,7 @@ static async Task<int> RunAsync(string[] args)
             "foreground" => ShowForegroundProcess(args.Skip(1).ToArray()),
             "monitor" => await MonitorAsync(args.Skip(1).ToArray()),
             "watch" => await WatchAsync(args.Skip(1).ToArray()),
+            "ble-watch" => await BleWatchAsync(args.Skip(1).ToArray()),
             "run" => await RunConfiguredAsync(args.Skip(1).ToArray()),
             "raw-input" => await RawInputAsync(args.Skip(1).ToArray()),
             "help" or "--help" or "-h" => ShowHelp(),
@@ -293,6 +294,31 @@ static async Task<int> WatchAsync(string[] options)
     return 0;
 }
 
+static async Task<int> BleWatchAsync(string[] options)
+{
+    if (options is not ["--subscribe"])
+    {
+        Console.Error.WriteLine("ble-watch requires --subscribe and accepts no other options.");
+        Console.Error.WriteLine("This writes Bluetooth notification settings, not vendor commands.");
+        return 2;
+    }
+
+    Console.WriteLine("Experimental: subscribes to an already paired ACK05 and reconnects until Ctrl+C.");
+    Console.WriteLine("No vendor commands or synthetic output. Some revisions may send no key events.");
+    using var cancellation = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, eventArgs) =>
+    {
+        eventArgs.Cancel = true;
+        cancellation.Cancel();
+    };
+    var service = new Ack05InputService(
+        new WindowsBleReportSourceFactory(),
+        new ConsoleAck05InputSink("a paired ACK05 Bluetooth device"),
+        new Ack05InputServiceOptions(TimeSpan.FromSeconds(3), useKeymapLayers: true));
+    await service.RunAsync(cancellation.Token);
+    return 0;
+}
+
 static async Task<int> RunConfiguredAsync(string[] options)
 {
     string? configPath = null;
@@ -409,6 +435,7 @@ static int ShowHelp()
     Console.WriteLine("  monitor --enable-bitmask          send known raw-mode command, then read");
     Console.WriteLine("  watch                             reconnecting read-only vendor monitor");
     Console.WriteLine("  watch --enable-bitmask            reconnect and re-enable known raw mode");
+    Console.WriteLine("  ble-watch --subscribe             experimental Bluetooth watch; writes notification settings only");
     Console.WriteLine("  run --config <path> --enable-bitmask --allow-sendinput [--allow-target-launch]");
     Console.WriteLine("                                    run one profile; target launch is separately opt-in");
     Console.WriteLine("  raw-input                         observe ACK05 Windows Raw Input events");
