@@ -16,6 +16,8 @@
 - Portable profiles (schema v5): per-key and foreground process overrides,
   Shared / Windows / macOS editing, Use shared reset, and portable Copy, Paste,
   Cut and Undo actions. See `examples/portable-controls.json`.
+- Shared offline Bluetooth LE notification decoder and test fixtures. No
+  Bluetooth connection, device commands or new transport selection yet.
 
 - macOS command-line preview: the `ack05` tool reads the ACK05 through IOHID and
   sends keyboard shortcuts, media keys (volume, play/pause, next, previous), and
@@ -59,6 +61,8 @@
 
 ### Fixed
 
+- Disconnecting or stopping no longer acts like a deliberate release of a
+  pending tap, Combo member or radial selection. Held output is still released.
 - Releasing a navigation key held before a Radial Menu opened now releases its
   original modifier, momentary layer or Tap & Hold action on both platforms.
 - The Windows editor keeps **Use shared** visible at minimum width and accepts

@@ -59,15 +59,25 @@ internal sealed class ConsoleConfiguredAck05InputSink : IAck05InputSink, IDispos
         }
     }
 
+    public ValueTask OnSessionResetAsync(IReadOnlyList<LayerRoutedEvent> releases)
+    {
+        lock (_sync)
+        {
+            PanicRelease();
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
     public ValueTask OnConnectionStatusAsync(
         Ack05ConnectionStatus status,
         CancellationToken cancellationToken)
     {
-        if (status.State is Ack05ConnectionState.Disconnected or Ack05ConnectionState.Stopped)
+        if (status.State == Ack05ConnectionState.Stopped)
         {
             lock (_sync)
             {
-                PanicRelease();
+                _output.ReleaseAll();
             }
         }
 
@@ -96,6 +106,7 @@ internal sealed class ConsoleConfiguredAck05InputSink : IAck05InputSink, IDispos
     {
         lock (_sync)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 ApplyRouted(_layerRouter.Route(

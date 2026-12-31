@@ -13,7 +13,7 @@ public readonly record struct Ack05LiveStatus(
     string? Message = null);
 
 /// <summary>
-/// OS-neutral Output ON runtime. Hosts supply the HID transport, input
+/// OS-neutral Output ON runtime. Hosts supply the report transport, input
 /// injector, foreground process lookup, and optional target launcher.
 /// </summary>
 public sealed class Ack05LiveRuntime : IAsyncDisposable
@@ -362,15 +362,26 @@ internal sealed class ConfiguredAck05InputSink : IAck05InputSink, IDisposable
         }
     }
 
+    public ValueTask OnSessionResetAsync(IReadOnlyList<LayerRoutedEvent> releases)
+    {
+        lock (_sync)
+        {
+            PanicRelease();
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
     public ValueTask OnConnectionStatusAsync(
         Ack05ConnectionStatus status,
         CancellationToken cancellationToken)
     {
-        if (status.State is Ack05ConnectionState.Disconnected or Ack05ConnectionState.Stopped)
+        if (status.State == Ack05ConnectionState.Stopped)
         {
+            // Hosts interpret Stopped as confirmation that no keys remain held.
             lock (_sync)
             {
-                PanicRelease();
+                _output.ReleaseAll();
             }
         }
 
@@ -384,6 +395,7 @@ internal sealed class ConfiguredAck05InputSink : IAck05InputSink, IDisposable
     {
         lock (_sync)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 ApplyRouted(_layerRouter.Route(

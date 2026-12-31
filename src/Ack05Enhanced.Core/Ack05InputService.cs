@@ -104,13 +104,19 @@ public sealed class Ack05InputService
             while (!cancellationToken.IsCancellationRequested)
             {
                 var count = await source.ReadAsync(buffer, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (count == 0)
                 {
                     throw new EndOfStreamException(
                         "ACK05 returned an empty read; it may have disconnected.");
                 }
 
-                foreach (var input in session.ProcessReport(buffer.AsSpan(0, count)))
+                if (!source.TryDecodeSnapshot(buffer.AsSpan(0, count), out var snapshot))
+                {
+                    continue;
+                }
+
+                foreach (var input in session.ProcessSnapshot(snapshot))
                 {
                     await _sink.OnInputAsync(input, cancellationToken);
                 }
@@ -127,10 +133,7 @@ public sealed class Ack05InputService
         {
             try
             {
-                foreach (var input in session.Reset())
-                {
-                    await _sink.OnInputAsync(input, CancellationToken.None);
-                }
+                await _sink.OnSessionResetAsync(session.Reset());
             }
             finally
             {

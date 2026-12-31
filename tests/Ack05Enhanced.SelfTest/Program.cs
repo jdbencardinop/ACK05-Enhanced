@@ -6,6 +6,8 @@ using System.Text.Json;
 var tests = new (string Name, Action Run)[]
 {
     ("raw report decoder", RawReportDecoder),
+    ("BLE notification outcomes", BleTests.Notifications),
+    ("BLE snapshot routing and reconnect", BleTests.Routing),
     ("all key bit mapping", AllKeyBitMapping),
     ("malformed report rejection", MalformedReportRejection),
     ("physical transition tracking", PhysicalTransitionTracking),
@@ -31,6 +33,10 @@ var tests = new (string Name, Action Run)[]
     ("Radial navigation releases earlier presses", RadialNavigationReleasesEarlierPresses),
     ("input session reset", InputSessionReset),
     ("reconnect service reset", ReconnectServiceReset),
+    ("configured teardown before disposal", () => ConfiguredTeardown().GetAwaiter().GetResult()),
+    ("retry failed releases after disposal", () => RetryFailedReleases().GetAwaiter().GetResult()),
+    ("monitor failure keeps release error visible", () => MonitorFailureDuringRelease().GetAwaiter().GetResult()),
+    ("radial teardown versus deliberate release", () => RadialTeardown().GetAwaiter().GetResult()),
     ("disconnect reset", DisconnectReset),
     ("default configuration round trip", DefaultConfigurationRoundTrip),
     ("action configuration round trip", ActionConfigurationRoundTrip),
@@ -1289,6 +1295,128 @@ static async Task LiveRuntimeLifecycle()
     Assert(source.IsDisposed, "live runtime stop should dispose the report source");
 }
 
+static async Task ConfiguredTeardown()
+{
+    foreach (var (configuration, mask, expected) in new (Ack05Configuration, byte, string[])[]
+    {
+        (RadialMenuConfiguration(), 1, []),
+        (TapHoldConfiguration(Ack05Action.KeyboardChord(Ack05KeyboardKey.B),
+            Ack05Action.KeyboardChord(Ack05KeyboardKey.LeftShift)), 2, []),
+        (ComboConfiguration(), 1, []),
+        (ComboConfiguration(), 3, []), // Matched, but not confirmed by a timer tick yet.
+        (LiveConfiguration(Ack05KeyboardKey.A), 2, ["down A", "up A"]),
+    })
+    {
+        var injector = new RecordingWindowsInputInjector();
+        var disposing = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new ScriptedReportSource(
+            new byte[] { 2, 0xF0, mask, 0, 0, 0, 0, 0 }, Array.Empty<byte>())
+        {
+            OnDisposing = () => disposing.SetResult(injector.Events.ToArray()),
+        };
+        await using var runtime = new Ack05LiveRuntime(
+            new ScriptedReportSourceFactory(source), injector, new FixedForegroundProcessProvider());
+        await runtime.StartAsync(configuration);
+        var beforeDisposal = await disposing.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await runtime.StopAsync();
+        AssertSequence(beforeDisposal, expected);
+        AssertSequence(injector.Events, expected);
+    }
+}
+
+static async Task RetryFailedReleases()
+{
+    var injector = new RecordingWindowsInputInjector { FailKeyUp = Ack05KeyboardKey.A };
+    var attemptsBeforeDisposal = 0;
+    var source = new ScriptedReportSource(
+        new byte[] { 2, 0xF0, 2, 0, 0, 0, 0, 0 }, Array.Empty<byte>())
+    {
+        OnDisposing = () =>
+        {
+            attemptsBeforeDisposal = injector.Events.Count;
+            injector.FailKeyUp = null;
+        },
+    };
+    var factory = new ScriptedReportSourceFactory(source);
+    await using var runtime = new Ack05LiveRuntime(factory, injector, new FixedForegroundProcessProvider());
+    var error = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    runtime.StatusChanged += status =>
+    {
+        if (status.State == Ack05LiveState.Error) error.TrySetResult();
+    };
+
+    await runtime.StartAsync(LiveConfiguration(Ack05KeyboardKey.A));
+    await error.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    Assert(source.IsDisposed && factory.OpenCount == 1, "Release failure must stop the service.");
+    AssertSequence(injector.Events.Take(attemptsBeforeDisposal), "down A", "up A", "up A");
+    // Failed attempts are recorded too. Verify recovery before StopAsync can mask it.
+    AssertSequence(injector.Events.Skip(attemptsBeforeDisposal), "up A");
+    await runtime.StopAsync();
+    AssertSequence(injector.Events.Skip(attemptsBeforeDisposal), "up A");
+}
+
+static async Task MonitorFailureDuringRelease()
+{
+    var injector = new RecordingWindowsInputInjector { FailKeyUp = Ack05KeyboardKey.A };
+    var source = new ScriptedReportSource(new byte[] { 2, 0xF0, 2, 0, 0, 0, 0, 0 })
+    {
+        // Fail through the post-disposal retry, then let explicit cleanup succeed.
+        OnDisposing = () => injector.OnFailedKeyUp = () => injector.FailKeyUp = null,
+    };
+    await using var runtime = new Ack05LiveRuntime(
+        new ScriptedReportSourceFactory(source), injector, new FailingForegroundProcessProvider());
+    var error = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var stoppedAt = new List<int>();
+    runtime.StatusChanged += status =>
+    {
+        if (status.State == Ack05LiveState.Error) error.TrySetResult();
+        if (status.State == Ack05LiveState.Stopped) stoppedAt.Add(injector.Events.Count);
+    };
+
+    await runtime.StartAsync(LiveConfiguration(Ack05KeyboardKey.A));
+    await error.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    await runtime.StopAsync();
+    AssertSequence(injector.Events, "down A", "up A", "up A", "up A", "up A");
+    AssertSequence(stoppedAt, 5);
+}
+
+static async Task RadialTeardown()
+{
+    foreach (var end in new[] { "release", "EOF", "error", "stop" })
+    {
+        var source = new ChannelReportSource();
+        var injector = new RecordingWindowsInputInjector();
+        await using var runtime = new Ack05LiveRuntime(
+            new ScriptedReportSourceFactory(source), injector, new FixedForegroundProcessProvider());
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var selected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        runtime.RadialMenuChanged += state =>
+        {
+            if (!state.IsOpen) closed.TrySetResult();
+            else if (state.SelectedIndex == 0) selected.TrySetResult();
+            else if (state.SelectedIndex == -1) opened.TrySetResult();
+        };
+        var timeout = TimeSpan.FromSeconds(5);
+        await runtime.StartAsync(RadialMenuConfiguration());
+        source.Write([2, 0xF0, 1, 0, 0, 0, 0, 0]);
+        await opened.Task.WaitAsync(timeout);
+        source.Write([2, 0xF0, 1, 0, 0, 0, 0, 1]);
+        await selected.Task.WaitAsync(timeout);
+        switch (end)
+        {
+            case "release": source.Write([2, 0xF0, 0, 0, 0, 0, 0, 0]); break;
+            case "EOF": source.Write([]); break;
+            case "error": source.Fail(); break;
+            case "stop": await runtime.StopAsync(); break;
+        }
+
+        await closed.Task.WaitAsync(timeout);
+        await runtime.StopAsync();
+        AssertSequence(injector.Events, end == "release" ? ["down B", "up B"] : Array.Empty<string>());
+    }
+}
+
 static async Task LiveRuntimeConfigurationUpdate()
 {
     var source = new ChannelReportSource();
@@ -2193,6 +2321,7 @@ sealed class ScriptedReportSourceFactory : IAck05ReportSourceFactory
 sealed class ScriptedReportSource : IAck05ReportSource
 {
     private readonly Queue<object> _steps;
+    internal Action? OnDisposing { get; init; }
 
     internal ScriptedReportSource(params object[] steps)
     {
@@ -2226,6 +2355,7 @@ sealed class ScriptedReportSource : IAck05ReportSource
 
     public ValueTask DisposeAsync()
     {
+        OnDisposing?.Invoke();
         IsDisposed = true;
         return ValueTask.CompletedTask;
     }
@@ -2279,6 +2409,7 @@ sealed class RecordingWindowsInputInjector : IAck05InputInjector
     internal List<string> Events { get; } = new();
 
     internal Ack05KeyboardKey? FailKeyUp { get; set; }
+    internal Action? OnFailedKeyUp { get; set; }
 
     public void KeyDown(Ack05KeyboardKey key) => Events.Add($"down {key}");
 
@@ -2287,6 +2418,7 @@ sealed class RecordingWindowsInputInjector : IAck05InputInjector
         Events.Add($"up {key}");
         if (FailKeyUp == key)
         {
+            OnFailedKeyUp?.Invoke();
             throw new IOException($"simulated {key} key-up failure");
         }
     }
@@ -2315,6 +2447,11 @@ sealed class FixedForegroundProcessProvider : IForegroundProcessProvider
     public string? GetForegroundProcessName() => null;
 }
 
+sealed class FailingForegroundProcessProvider : IForegroundProcessProvider
+{
+    public string? GetForegroundProcessName() => throw new IOException("simulated foreground monitor failure");
+}
+
 sealed class ChannelReportSource : IAck05ReportSource
 {
     private readonly Channel<byte[]> _reports = Channel.CreateUnbounded<byte[]>();
@@ -2322,6 +2459,8 @@ sealed class ChannelReportSource : IAck05ReportSource
     public int InputReportLength => 32;
 
     internal void Write(byte[] report) => _reports.Writer.TryWrite(report);
+
+    internal void Fail() => _reports.Writer.TryComplete(new IOException("simulated read failure"));
 
     public async ValueTask<int> ReadAsync(
         Memory<byte> buffer,
