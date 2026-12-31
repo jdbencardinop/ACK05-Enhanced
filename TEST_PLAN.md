@@ -216,11 +216,44 @@ check subscription order, ignored notifications, repeated pulses, held bits,
 all-up, short and full session ends, overflow, cancellation, partial setup
 and fresh input after reconnect. They do not exercise WinRT or a real remote.
 
-Hardware (separate opt-in): follow the Bluetooth diagnostic in `INSTALL.md`.
-Distinguish subscription success from actual key transitions. Record the
-hardware revision, all ten keys, Roller Press, both dial directions, any
-default shortcuts and reconnect while held. Stop with Ctrl+C. Do not send
-vendor commands or enable output. No hardware result is claimed here.
+### macOS observer: experimental GATT path
+
+Offline: the self-tests use a fake link to check device selection, subscription
+order, state transitions, session end and late callbacks. They do not test
+CoreBluetooth, permission prompts or a real remote.
+
+### Hardware checklist (separate authorization required)
+
+Both diagnostics can change Bluetooth notification settings. Do not rely on
+either to restore them. Keep Output OFF. Do not pair devices, change drivers
+or firmware, or send vendor commands.
+Use a harmless foreground window: default HID shortcuts may still fire.
+Record the OS, hardware revision and any default shortcuts, not device IDs.
+
+- **Windows:** follow the [Probe instructions](INSTALL.md#experimental-windows-bluetooth-diagnostic)
+  for one already paired ACK05. `ble-watch --subscribe` retries until Ctrl+C.
+- **macOS:** use the [app executable](ARCHITECTURE.md) with `--ble-observe`
+  alone. It requires one already connected `FFE0` peripheral with `ACK05` as
+  a separate word in its name. Each run lasts up to 30 seconds. Record the
+  raw state frame count and exit code (0: state observed, 1: no state, 2: error).
+
+1. **Setup:** record whether the diagnostic reaches `ACK05 connected.` on
+   Windows or `Subscribed.` on macOS. Both request `0002` before `0003` on
+   service `FFE0`. Windows can reuse enabled notifications, so success proves
+   neither the order of writes over the air nor working input.
+2. **Stable session:** press and release K1 through K10 and Roller Press
+   individually. Check for a matching `Down` and `Up` for each, then turn
+   the dial one detent each way and check for one `Pulse` in each direction.
+   Confirm further input in the same session after each release. Repeat any
+   interrupted check. Console silence does not rule out notifications:
+   the decoder ignores unrecognized frames, and unchanged held states
+   without pulses produce no events.
+3. **Reconnect separately:** disconnect while holding a key. On Windows,
+   session reset can print `Up` just before the disconnect message. **Do not
+   count that line as evidence of a release from `0003`.** Let the Probe
+   retry. On macOS the observer stops; start a fresh run after the system
+   reconnects. Record the first events while still held, then release the
+   key and verify a fresh press/release cycle. Stop the Probe with Ctrl+C.
 
 ### Earlier Windows HID observations
 
