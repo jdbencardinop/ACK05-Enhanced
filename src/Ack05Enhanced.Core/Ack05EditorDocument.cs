@@ -106,6 +106,30 @@ public sealed class Ack05EditorDocument
         return Ack05EditResult.Applied;
     }
 
+    public Ack05EditResult AssignTapHold(
+        string profileId,
+        int layerIndex,
+        Ack05Control control,
+        string definitionId,
+        out string? error,
+        Ack05Scope scope = Ack05Scope.Shared)
+    {
+        if (FindProfile(profileId) is { } profile)
+        {
+            var binding = Ack05ConfigurationEditing.FindBinding(profile, layerIndex, control);
+            // Only an explicit reference is a no-op. An inherited match can still be pinned.
+            var stored = scope == Ack05Scope.Shared ? binding?.Action : binding?.Overrides?.Get(scope);
+            if (stored is { Kind: Ack05ActionKind.TapHold, TapHoldId: { } id } &&
+                string.Equals(id, definitionId, StringComparison.OrdinalIgnoreCase))
+            {
+                error = null;
+                return Ack05EditResult.Unchanged;
+            }
+        }
+
+        return SetBinding(profileId, layerIndex, control, Ack05Action.TapHold(definitionId), out error, scope);
+    }
+
     public Ack05EditResult SetBinding(
         string profileId,
         int layerIndex,

@@ -179,6 +179,43 @@ internal static class PortableProfileTests
             SetDefinitions() == Ack05EditResult.Applied, "Could not remove an unassigned definition.");
     }
 
+    internal static void TapHoldReassignment()
+    {
+        var doc = new Ack05EditorDocument(Ack05ConfigurationJson.Deserialize("""
+            { "schemaVersion": 5, "defaultProfileId": "default", "profiles": [
+              { "id": "default", "name": "Default",
+                "tapHolds": [ { "id": "th0", "name": "First" }, { "id": "th1", "name": "Second" } ],
+                "layers": [ { "index": 0, "bindings": [
+                  { "control": "k7", "action": { "kind": "tapHold", "tapHoldId": "th0", "custom": 42 },
+                    "overrides": {
+                      "windows": { "kind": "tapHold", "tapHoldId": "th0", "custom": 43 },
+                      "macos": { "kind": "tapHold", "tapHoldId": "th0", "custom": 44 }
+                    } }
+                ] }, { "index": 1, "bindings": [] } ] }
+            ] }
+            """));
+        Ack05Binding Binding() => FindBinding(doc.Configuration.Profiles[0], 0, Ack05Control.K7)!;
+        Ack05EditResult Assign(Ack05Scope scope, string id) =>
+            doc.AssignTapHold("default", 0, Ack05Control.K7, id, out _, scope);
+
+        var original = doc.CreateRecoveryDraft().DraftJson;
+        foreach (var scope in new[] { Ack05Scope.Shared, Ack05Scope.Windows, Ack05Scope.MacOS })
+        {
+            Check(Assign(scope, "th0") == Ack05EditResult.Unchanged && !doc.CanUndo && !doc.IsDirty &&
+                doc.CreateRecoveryDraft().DraftJson == original, $"Reassignment changed {scope} data or history.");
+        }
+
+        Check(doc.SetBinding("default", 0, Ack05Control.K7, null, out _, Ack05Scope.MacOS) == Ack05EditResult.Applied &&
+            Assign(Ack05Scope.MacOS, "th0") == Ack05EditResult.Applied &&
+            Binding().Overrides?.MacOS?.TapHoldId == "th0" && doc.Undo() && Binding().Overrides?.MacOS is null,
+            "An inherited Tap & Hold must still allow an explicit override.");
+        Check(Assign(Ack05Scope.Shared, "th0") == Ack05EditResult.Unchanged && doc.CanRedo,
+            "Reassignment cleared redo.");
+        Check(Assign(Ack05Scope.Windows, "th1") == Ack05EditResult.Applied &&
+            Binding().Overrides?.Windows?.TapHoldId == "th1" && Binding().Action.ExtensionData!["custom"].GetInt32() == 42,
+            "Changing the Windows definition failed or modified the shared action.");
+    }
+
     internal static void Migration()
     {
         var legacy = Ack05ConfigurationJson.Deserialize("""

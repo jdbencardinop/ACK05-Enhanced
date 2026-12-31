@@ -367,7 +367,7 @@ internal sealed class TapHoldWorkspaceView : FlippedView
     private void Assign()
     {
         if (_current is not { } selected) return;
-        _document.SetBinding(_profile.Id, _layer, _control, Ack05Action.TapHold(selected.Id), out var error, _scope);
+        _document.AssignTapHold(_profile.Id, _layer, _control, selected.Id, out var error, _scope);
         StatusChanged?.Invoke(error ?? $"Assigned {selected.Id} to {ControlDisplayName(_control)} on Layer {_layer} ({_scope.Label()}).");
     }
 }

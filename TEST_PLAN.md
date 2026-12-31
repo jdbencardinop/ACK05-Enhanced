@@ -519,6 +519,10 @@ and physical input.
 4. Check invalid self-targets and deletion while referenced, Undo/Redo,
    Use shared, and save/reopen a temporary copy. Compare the light and dark
    snapshots with `examples/tap-hold-media.json` and the empty profile.
+5. In a temporary copy, add `"custom": 42` to K7's Tap & Hold action. Assign
+   the same definition in Shared and confirm the field survives without an
+   undo step. Assign it in an inherited platform scope and check that Undo
+   removes the new override. Repeat the no-op check on an explicit override.
 
 ### Automated
 
