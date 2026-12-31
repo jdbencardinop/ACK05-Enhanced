@@ -25,6 +25,7 @@ internal sealed class RadialWorkspaceView : FlippedView
     private readonly NumberField _step;
     private readonly NumberField _wheel;
     private readonly NSButton _new;
+    private readonly NSButton _preview;
     private readonly NSButton _editTarget;
     private readonly NSButton[] _rows = new NSButton[8];
     private readonly NSTextField[] _summaries = new NSTextField[8];
@@ -43,6 +44,9 @@ internal sealed class RadialWorkspaceView : FlippedView
 
     internal NSView FocusTarget => _current is null ? _new : _rows[_index];
     internal event Action<string>? StatusChanged;
+    internal event Action<Ack05RadialMenuDefinition, int>? PreviewRequested;
+    internal event Action? SelectionChanged;
+    internal bool CanPreview { set => _preview.Enabled = value; }
 
     internal RadialWorkspaceView()
     {
@@ -60,6 +64,11 @@ internal sealed class RadialWorkspaceView : FlippedView
             Ack05RadialMenuDefinition.MaximumNavigationStep, 1, "pulses", () => Update());
         _wheel = new NumberField(-10, 10, 1, "steps", ChangeWheel);
         _new = Theme.Button("New", Add);
+        _preview = Theme.Button("Preview Overlay", () =>
+        {
+            if (_current is { } menu) PreviewRequested?.Invoke(menu, _index);
+        });
+        _preview.ToolTip = "Show the selected segment for four seconds with Output OFF. Escape closes the preview.";
         _editTarget = Theme.Button("Change Target…", ChooseTarget);
         _target.Activated += (_, _) => EditSegment(action: Ack05Action.ToggleLayer((int)_target.IndexOfSelectedItem));
         _count.Activated += (_, _) => ResizeSegments();
@@ -116,8 +125,9 @@ internal sealed class RadialWorkspaceView : FlippedView
             Place(_actions, Theme.Button("Edit Label…", () => Rename(true)), 14, 62, 264),
             Place(_actions, Caption("OUTPUT"), 16, 96, 260, 16),
             Place(_actions, Theme.Button("Capture Shortcut…", Capture), 14, 184, 264),
-            Place(_actions, Theme.WrappingLabel("Actions apply to both platforms. Selecting a segment does not run it."),
-                16, 228, 260, 50),
+            Place(_actions, _preview, 14, 216, 264),
+            Place(_actions, Theme.WrappingLabel("Preview with Output OFF. No actions run."),
+                16, 247, 260, 36),
         ];
         for (var i = 0; i < _rows.Length; i++)
         {
@@ -214,6 +224,7 @@ internal sealed class RadialWorkspaceView : FlippedView
 
     private void SelectSegment(int index)
     {
+        SelectionChanged?.Invoke();
         _index = index;
         var segment = _current?.Segments[index];
         for (var i = 0; i < _rows.Length; i++)

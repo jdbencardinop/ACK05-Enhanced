@@ -41,17 +41,14 @@ internal sealed class EditorWindow
     {
         _live = live;
         _document = document;
-        _window = new NSWindow(
-            new CGRect(0, 0, 1280, 840),
-            NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable,
-            NSBackingStore.Buffered,
-            deferCreation: false)
+        _window = new WorkbenchWindow(live)
         {
             ContentMinSize = new CGSize(1080, 720),
             FrameAutosaveName = "EditorWindow",
             TabbingMode = NSWindowTabbingMode.Disallowed,
         };
         _window.ReleaseWhenClosed(false);
+        _window.DidResignKey += (_, _) => _live.DismissPreview();
         _window.ContentView = _root;
         _window.WindowShouldClose = _ =>
         {
@@ -97,6 +94,7 @@ internal sealed class EditorWindow
 
     internal void ShowWorkspace(string name)
     {
+        _live.DismissPreview();
         _workspace = name;
         _root.ShowWorkspace(name);
         if (name == "Keymap")
@@ -274,6 +272,7 @@ internal sealed class EditorWindow
             LiveController.StateColor(state),
             $"ACK05 {LiveController.StateDescription(state)}");
         _root.Live.Enabled = !_live.IsBusy;
+        _radials.CanPreview = _live.CanPreview;
     }
 
     // Snapshot support ------------------------------------------------------------------------
@@ -338,6 +337,8 @@ internal sealed class EditorWindow
 
         _combos.StatusChanged += SetStatus;
         _radials.StatusChanged += SetStatus;
+        _radials.PreviewRequested += _live.Preview;
+        _radials.SelectionChanged += _live.DismissPreview;
         _tapHolds.StatusChanged += SetStatus;
         _tapHolds.Map.ControlSelected += control =>
         {
@@ -397,6 +398,20 @@ internal sealed class EditorWindow
 
         _live.StateChanged += OnLiveStateChanged;
         _live.Message += SetStatus;
+    }
+
+    private sealed class WorkbenchWindow(LiveController live) : NSWindow(
+        new CGRect(0, 0, 1280, 840),
+        NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable,
+        NSBackingStore.Buffered, false)
+    {
+        public override void SendEvent(NSEvent e)
+        {
+            // Only handle Escape delivered to our own editor, never another application's keystrokes.
+            if (e.Type == NSEventType.KeyDown && e.KeyCode == 53 && AttachedSheet is null &&
+                live.CancelOverlay()) return;
+            base.SendEvent(e);
+        }
     }
 
     private void AddMoreItem(string title, Action action)

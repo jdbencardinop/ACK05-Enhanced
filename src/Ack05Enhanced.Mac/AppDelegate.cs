@@ -370,6 +370,7 @@ internal sealed class AppDelegate : NSApplicationDelegate
         menu.AutoEnablesItems = false;
         menu.AddItem(_statusLine);
         menu.AddItem(new NSMenuItem("Turn Output On", string.Empty, (_, _) => ToggleOutput()));
+        menu.AddItem(new NSMenuItem("Cancel Radial Menu", string.Empty, (_, _) => _live?.CancelOverlay()));
         menu.AddItem(NSMenuItem.SeparatorItem);
         menu.AddItem(new NSMenuItem("Open Keymap Editor", string.Empty, (_, _) => ShowEditor()));
         menu.AddItem(NSMenuItem.SeparatorItem);
@@ -389,6 +390,7 @@ internal sealed class AppDelegate : NSApplicationDelegate
         var toggle = menu.ItemAt(1)!;
         toggle.Title = _live.IsActive ? "Turn Output Off" : "Turn Output On";
         toggle.Enabled = !_live.IsBusy;
+        menu.ItemAt(2)!.Enabled = _live.State == Ack05LiveState.Connected;
         if (_statusItem.Button is { } button)
         {
             button.ToolTip = $"ACK05 Enhanced: {LiveController.StateDescription(_live.State)}";

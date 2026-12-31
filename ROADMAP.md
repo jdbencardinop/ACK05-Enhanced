@@ -7,8 +7,8 @@ scope boundaries.
 ## Independent v2 development
 
 1. Complete: .NET 11 and portable v5 JSON profiles in both native editors.
-2. Tap & Hold, Combos and Radial Menus are editable on macOS. Next: the native
-   radial overlay and safe preview.
+2. Tap & Hold, Combos and Radial Menus are editable on macOS. The native radial
+   overlay and Output OFF preview are implemented; live hardware validation remains.
 3. Separate Bluetooth LE transport work. Direct Bluetooth did not work in a
    Windows user trial. Do not assume USB vendor HID is available over BLE.
    Verify the hardware revision, connection behavior and dial click separately

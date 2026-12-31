@@ -17,6 +17,9 @@ internal sealed class LiveController : IAsyncDisposable
         "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 
     private readonly Ack05LiveRuntime _runtime;
+    private RadialOverlay? _overlay;
+    private NSTimer? _previewTimer;
+    private bool _menuOpen;
     private bool _confirmed;
     private bool _disposed;
 
@@ -39,6 +42,39 @@ internal sealed class LiveController : IAsyncDisposable
     internal bool IsActive => _runtime.IsActive;
 
     internal bool IsBusy { get; private set; }
+
+    internal bool CanPreview => !_disposed && !IsActive && !IsBusy;
+
+    internal void Preview(Ack05RadialMenuDefinition menu, int index)
+    {
+        if (!CanPreview) return;
+        DismissPreview();
+        (_overlay ??= new()).Present(MacRadialOverlay.Preview(menu, index), preview: true);
+        _previewTimer = NSTimer.CreateScheduledTimer(4, timer =>
+        {
+            if (timer == _previewTimer) DismissPreview();
+        });
+    }
+
+    internal void DismissPreview()
+    {
+        if (_previewTimer is null) return;
+        _previewTimer.Invalidate();
+        _previewTimer = null;
+        _overlay?.OrderOut(null);
+    }
+
+    internal bool CancelOverlay()
+    {
+        if (_previewTimer is not null)
+        {
+            DismissPreview();
+            return true;
+        }
+        if (_disposed || !_menuOpen) return false;
+        _runtime.CancelRadialMenu();
+        return true;
+    }
 
     internal static string StateTitle(Ack05LiveState state) => state switch
     {
@@ -76,6 +112,7 @@ internal sealed class LiveController : IAsyncDisposable
             return;
         }
 
+        DismissPreview();
         IsBusy = true;
         StateChanged?.Invoke(State);
         try
@@ -161,6 +198,10 @@ internal sealed class LiveController : IAsyncDisposable
         }
 
         _disposed = true;
+        DismissPreview();
+        _overlay?.OrderOut(null);
+        _overlay?.Dispose();
+        _overlay = null;
         await _runtime.DisposeAsync();
     }
 
@@ -246,6 +287,11 @@ internal sealed class LiveController : IAsyncDisposable
         }
 
         State = status.State;
+        if (State != Ack05LiveState.Connected && _previewTimer is null)
+        {
+            _menuOpen = false;
+            _overlay?.OrderOut(null);
+        }
         StateChanged?.Invoke(State);
         Message?.Invoke(status.State switch
         {
@@ -260,11 +306,15 @@ internal sealed class LiveController : IAsyncDisposable
 
     private void OnRadialMenuChanged(Ack05RadialMenuState state)
     {
-        if (!state.IsOpen)
+        if (_disposed || _previewTimer is not null) return;
+        _menuOpen = state.IsOpen && State == Ack05LiveState.Connected && _runtime.IsRunning;
+        if (!_menuOpen)
         {
+            _overlay?.OrderOut(null);
             return;
         }
 
+        (_overlay ??= new()).Present(state, preview: false);
         var selected = state.SelectedIndex >= 0 && state.SelectedIndex < state.Labels.Length
             ? state.Labels[state.SelectedIndex]
             : "none";

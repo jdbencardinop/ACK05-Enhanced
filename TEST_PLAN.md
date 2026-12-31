@@ -99,6 +99,25 @@ or Discard choice was made and the user's recovery data was not changed.
 6. Release pre-held navigation keys while the menu is open. Verify modifier,
    momentary layer and pending Tap & Hold releases still resolve, while a
    navigation-only release emits no ordinary key event.
+7. Check Mac overlay placement for a negative display origin, pointer at
+   opposite corners, centered placement and a short visible frame. Check
+   independent presentation data for 4/6/8 segments and no selection.
+
+### macOS radial overlay (offline, Output OFF)
+
+1. In `examples/radial-media.json`, select row 2 and choose **Preview Overlay**.
+   Expect Next track highlighted clockwise from the top and PREVIEW in the
+   center. No permissions, execution, Undo entry or document change.
+2. Verify focus stays in the editor. Press Escape, then preview again and
+   let it expire after four seconds. Reopen during the countdown and check
+   the old timer does not dismiss the new preview. Change rows through the
+   panel or switch workspaces; the click should pass through and dismiss it.
+3. Check both placements on each display near all edges, including a display
+   left of the primary one. Expect a 16-point inset from the visible frame.
+   Repeat in dark appearance with four and eight segments and long labels.
+4. For offscreen renders use `--snapshot wheel.png --config examples/radial-media.json
+   --radial-overlay 2`. Use `0` for the unselected state. These renders test
+   drawing, not window focus, timer behavior or live interaction.
 
 ### macOS editor (offline, Output OFF)
 

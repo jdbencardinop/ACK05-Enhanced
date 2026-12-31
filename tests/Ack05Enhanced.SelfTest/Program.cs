@@ -68,6 +68,7 @@ var tests = new (string Name, Action Run)[]
     ("shared compact action labels", SharedEditorTests.CompactActionLabels),
     ("shared profile and layer editing", SharedEditorTests.ProfileAndLayerEditing),
     ("shared editor document", SharedEditorTests.EditorDocument),
+    ("macOS radial overlay placement and safe preview", MacOSTests.RadialOverlay),
     ("macOS key map coverage", MacOSTests.KeyMapCoverage),
     ("macOS modifier flags", MacOSTests.ModifierFlags),
     ("macOS media key encoding", MacOSTests.MediaKeyEncoding),
