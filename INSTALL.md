@@ -96,7 +96,7 @@ absolute path: `open -a "<path>/ACK05 Enhanced.app" --args "$PWD/examples/media-
   Use the menu bar item to reopen the editor, toggle output, or quit. With output
   OFF, closing the window quits. Quit always stops output and releases held keys.
 - Unsaved edits are kept as a recovery draft and offered on the next launch.
-- Combos and Radial Menus are read-only on macOS; edit them on
+- Radial Menus are read-only on macOS; edit them on
   Windows or in JSON. Their definitions are preserved and still run.
 
 ### Command-line tool

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 5,
+  "defaultProfileId": "media",
+  "profiles": [
+    {
+      "id": "media",
+      "name": "Media controls",
+      "comboDefaults": { "termMs": 60 },
+      "combos": [
+        {
+          "id": "combo0",
+          "name": "Play or pause",
+          "controls": ["k6", "k7"],
+          "layers": [0],
+          "termMs": 80,
+          "trigger": "holdTogether",
+          "holdTermMs": 250,
+          "release": "allMembers",
+          "action": { "kind": "keyboardChord", "keys": ["mediaPlayPause"] }
+        }
+      ],
+      "layers": [
+        {
+          "index": 0,
+          "bindings": [
+            { "control": "rollerClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeUp"] } },
+            { "control": "rollerCounterClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeDown"] } },
+            { "control": "rollerPress", "action": { "kind": "keyboardChord", "keys": ["volumeMute"] } },
+            { "control": "k6", "action": { "kind": "keyboardChord", "keys": ["mediaPrevious"] } },
+            { "control": "k7", "action": { "kind": "keyboardChord", "keys": ["mediaNext"] } }
+          ]
+        },
+        { "index": 1, "bindings": [] }
+      ]
+    }
+  ]
+}

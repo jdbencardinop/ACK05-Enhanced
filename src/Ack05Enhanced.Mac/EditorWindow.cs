@@ -23,7 +23,7 @@ internal sealed class EditorWindow
     private readonly ActionPaletteView _palette = new();
     private readonly ProfilesView _profiles = new();
     private readonly TapHoldWorkspaceView _tapHolds = new();
-    private readonly PlaceholderView _combos = new();
+    private readonly ComboWorkspaceView _combos = new();
     private readonly PlaceholderView _radials = new();
     private readonly LiveController _live;
     private Ack05EditorDocument _document;
@@ -65,7 +65,7 @@ internal sealed class EditorWindow
 
         _root.AddWorkspace("Keymap", new KeymapWorkspaceView(_map, _inspector, _palette));
         _root.AddWorkspace("Tap & Hold", _tapHolds);
-        _root.AddWorkspace("Combos", new SinglePanelWorkspace(_combos));
+        _root.AddWorkspace("Combos", _combos);
         _root.AddWorkspace("Radial Menus", new SinglePanelWorkspace(_radials));
         _root.AddWorkspace("Profiles", new SinglePanelWorkspace(_profiles));
         WireEvents();
@@ -107,6 +107,11 @@ internal sealed class EditorWindow
         {
             _tapHolds.Load(_document, CurrentProfile(), _layer, _control, Scope, preferBinding: true);
             _window.MakeFirstResponder(_tapHolds.Map);
+        }
+        else if (name == "Combos")
+        {
+            _combos.Load(_document, CurrentProfile(), _layer);
+            _window.MakeFirstResponder(_combos.Map);
         }
     }
 
@@ -169,6 +174,12 @@ internal sealed class EditorWindow
 
     internal void Save(bool saveAs)
     {
+        if (IsTextEditing && !_window.MakeFirstResponder(null))
+        {
+            SetStatus("Finish editing the current field before saving.");
+            return;
+        }
+
         var errors = _document.Validate();
         if (errors.Count > 0)
         {
@@ -320,6 +331,7 @@ internal sealed class EditorWindow
         _root.AddLayer.Activated += (_, _) => AddLayerCommand();
         _root.RemoveLayer.Activated += (_, _) => RemoveLayerCommand();
 
+        _combos.StatusChanged += SetStatus;
         _tapHolds.StatusChanged += SetStatus;
         _tapHolds.Map.ControlSelected += control =>
         {
@@ -473,7 +485,11 @@ internal sealed class EditorWindow
         {
             _tapHolds.Load(_document, profile, _layer, _control, Scope);
         }
-        LoadPlaceholders(profile);
+        else if (_workspace == "Combos")
+        {
+            _combos.Load(_document, profile, _layer);
+        }
+        LoadRadialPlaceholder(profile);
         RefreshDocumentState();
     }
 
@@ -495,14 +511,11 @@ internal sealed class EditorWindow
             : $"{_document.DisplayName}  •  {(dirty ? "edited" : "saved")}";
     }
 
-    private void LoadPlaceholders(Ack05Profile profile)
+    private void LoadRadialPlaceholder(Ack05Profile profile)
     {
         const string preserved =
             "macOS does not edit these yet. Existing definitions are kept, saved, and used by output exactly as " +
             "configured on Windows. Keys bound to them show their labels on the Keymap.";
-        _combos.Load(
-            "Combos",
-            $"{Count(profile.Combos.Length, "combo")} in {profile.Name}.\n\n{preserved}");
         _radials.Load(
             "Radial Menus",
             $"{Count(profile.RadialMenus.Length, "radial menu")} in {profile.Name}.\n\n{preserved}\n\n" +

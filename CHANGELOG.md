@@ -4,6 +4,9 @@
 
 ### Added
 
+- Native macOS Combos editor: pick two members on the map, set active layers,
+  order, trigger, release and timing, then choose a shared output. See
+  `examples/combo-media.json` for K6 + K7 playback control.
 - macOS Tap & Hold editor with shared definitions, separate Tap and Hold slots,
   timing and interrupt settings, and scoped key or roller-press assignments.
   `examples/tap-hold-media.json` uses K7 for playback and a track-selection layer.
@@ -17,9 +20,9 @@
   engine as Windows. It has not yet been tested with ACK05 hardware.
 - macOS keymap editor preview: a native AppKit app with the same Instrument
   Workbench layout as Windows, in light and dark appearances. It edits the
-  Keymap, Tap & Hold and Profiles, supports undo/redo, recovery drafts, Open Recent, and
+  Keymap, Tap & Hold, Combos and Profiles, supports undo/redo, recovery drafts, Open Recent, and
   shortcut capture, and runs Output ON from a menu bar item so output continues
-  with the window closed. Combos and Radial Menus are read-only on
+  with the window closed. Radial Menus are read-only on
   macOS. It has not yet been tested with ACK05 hardware.
 - `examples/media-controls.json`: roller for volume, roller press and K2 for
   play/pause, K1/K3 for previous/next track, and K4 for mute.

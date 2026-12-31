@@ -577,7 +577,32 @@ and physical input.
 Automated self-test coverage includes schema round-trip and validation, Press
 match/fallback, Tap-only, Hold-together, reset release, and Live 10 ms timer
 confirmation, plus all-member MO release and Open Target schema/output safety.
-Current total: 50/50 deterministic tests.
+The portable editor test also covers rejected overlaps, disjoint layers,
+undo/redo, recovery and preservation of scoped member bindings.
+
+### macOS Combos editor (offline, output off)
+
+1. Open `examples/portable-controls.json` and verify the empty workspace has
+   no enabled output cards. Choose New. Check that arrows move focus without
+   writing and Space picks a member. Repeat the first pick to cancel.
+2. Choose K7 and roller press. Confirm rotation cannot be picked, one Undo
+   restores the old pair, and Redo restores the new one. Try an overlapping
+   reversed pair and deselecting the final active layer; both must roll back.
+3. Open `examples/combo-media.json`. Check K6 + K7, 60 ms profile term, 80 ms
+   override, Hold together at 250 ms and All members up. Change the trigger to
+   Press and confirm the hold field disappears. Turn off Custom term and check
+   that changes to the profile term now apply.
+4. Cancel an Open Target sheet, change the output to a layer action, rename,
+   save a temporary copy and reopen. Verify scope overrides are untouched.
+   Delete and undo. Compare empty, minimum-width and dark snapshots.
+5. With K1 reserved by a Radial Menu, confirm New skips K1. Pick K7, then
+   K1: the refusal must keep K7 pending. Preview layer 1 and select MO or TG;
+   the output must not default to layer 0. Existing layer-0 targets stay visible.
+6. Type a new term and press Command-S without leaving the field. Reopen
+   the copy and verify the new value. Repeat with Save As. Invalid edits must
+   not result in a successful save of the previous value.
+
+### Previous hardware verification
 
 User hardware result, 2026-07-20: the requested output checklist passed, including
 MO and TG layer behavior, non-K1 layer switching, Tap & Hold tap/hold output,
