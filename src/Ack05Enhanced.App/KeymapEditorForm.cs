@@ -2994,8 +2994,15 @@ public sealed partial class KeymapEditorForm : Form
             return;
         }
 
-        if (CurrentComboDefinition() is not { } definition)
+        if (CurrentComboDefinition() is not { } definition || CurrentProfile() is not { } profile)
         {
+            return;
+        }
+
+        if (IsRadialControl(profile, control))
+        {
+            _comboDeviceMap.SelectedControl = _comboFirstSelection ?? definition.Controls[0];
+            UpdateStatus($"{ControlDisplayName(control)} is reserved by a Radial Menu. Pick another Combo member.");
             return;
         }
 
@@ -3162,17 +3169,10 @@ public sealed partial class KeymapEditorForm : Form
             idIndex++;
         }
 
-        var usedPairs = profile.Combos
-            .Where(combo => combo.Layers.Contains(_selectedLayer))
-            .Select(combo => string.Join("+", combo.Controls.Order()))
-            .ToHashSet(StringComparer.Ordinal);
-        var keys = BindingCandidates.Take(10).ToArray();
-        var pair = keys.SelectMany((first, index) => keys.Skip(index + 1)
-                .Select(second => new[] { first, second }))
-            .FirstOrDefault(candidate => !usedPairs.Contains(string.Join("+", candidate.Order())));
+        var pair = FindFreeComboPair(profile, _selectedLayer);
         if (pair is null)
         {
-            UpdateStatus($"Layer {_selectedLayer} has no free two-key Combo pair.");
+            UpdateStatus($"Layer {_selectedLayer} has no free Combo pair. Check existing Combos and Radial Menu controls.");
             return;
         }
 

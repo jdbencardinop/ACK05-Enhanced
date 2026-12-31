@@ -679,6 +679,20 @@ confirmation, plus all-member MO release and Open Target schema/output safety.
 The portable editor test also covers rejected overlaps, disjoint layers,
 undo/redo, recovery and preservation of scoped member bindings.
 
+### Windows Combo member selection (offline, output off)
+
+1. In a copy of `examples/combo-media.json`, reserve K1 for a Radial Menu
+   with roller rotation for navigation. On Layer 0, click **Combos > + New**.
+   Expect K2 + K3. Undo and Redo should remove and restore just that Combo.
+2. Pick K7, then K1. Confirm the message identifies the reserved key, K7
+   stays selected and no edit is recorded. Pick K4 to complete K7 + K4.
+   Save and reopen the copy to verify the pair and the Radial Menu.
+3. With K1 reserved and K3 + K2 defined only on Layer 0, **+ New** should
+   choose K2 + K4 there and K2 + K3 on Layer 1.
+4. In a profile without Radial Menus, fill all 45 pairs of numbered keys
+   on Layer 0. **+ New** should still offer K1 + Roller Press. With all 55
+   pairs in use, it should report no free pair without changing Undo or Redo.
+
 ### macOS Combos editor (offline, output off)
 
 1. Open `examples/portable-controls.json` and verify the empty workspace has
