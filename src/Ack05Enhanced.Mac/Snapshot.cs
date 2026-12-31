@@ -1,4 +1,5 @@
 using Ack05Enhanced.Core;
+using Ack05Enhanced.MacOS;
 using AppKit;
 using CoreGraphics;
 using Foundation;
@@ -15,11 +16,12 @@ internal sealed record SnapshotOptions(
     int Layer,
     string? ConfigPath,
     double Width,
-    double Height)
+    double Height,
+    int? OverlaySegment)
 {
     internal const string Usage =
         "usage: ACK05 Enhanced --snapshot <out.png> [--appearance light|dark] [--workspace Keymap|\"Tap & Hold\"|Combos|\"Radial Menus\"|Profiles] " +
-        "[--select K1..K10|RollerClockwise|RollerCounterClockwise|RollerPress] [--scope shared|windows|macos] [--layer N] [--config file.json] [--size 1280x840]";
+        "[--select K1..K10|RollerClockwise|RollerCounterClockwise|RollerPress] [--scope shared|windows|macos] [--layer N] [--config file.json] [--size 1280x840] [--radial-overlay 0..8]";
 
     /// <summary>Returns true for a valid snapshot request; sets <paramref name="error"/> for a malformed one.</summary>
     internal static bool TryParse(string[] args, out SnapshotOptions? options, out string? error)
@@ -75,6 +77,16 @@ internal sealed record SnapshotOptions(
             }
         }
 
+        int? segment = null;
+        if (args.Contains("--radial-overlay"))
+        {
+            if (!int.TryParse(Value("--radial-overlay"), out var number) || number is < 0 or > 8)
+            {
+                error = Usage;
+                return false;
+            }
+            segment = number;
+        }
         options = new SnapshotOptions(
             CommandLinePath.Resolve(args[index + 1]),
             string.Equals(Value("--appearance"), "dark", StringComparison.OrdinalIgnoreCase),
@@ -84,7 +96,8 @@ internal sealed record SnapshotOptions(
             layer,
             Value("--config") is { } config ? CommandLinePath.Resolve(config) : null,
             width,
-            height);
+            height,
+            segment);
         return true;
     }
 }
@@ -103,19 +116,26 @@ internal static class Snapshot
             var document = options.ConfigPath is null
                 ? Ack05EditorDocument.CreateDefault()
                 : Ack05EditorDocument.Open(options.ConfigPath);
-            var editor = new EditorWindow(new LiveController(), document);
-            var window = editor.Window;
-            window.Appearance = NSAppearance.GetAppearance(options.Dark ? NSAppearance.NameDarkAqua : NSAppearance.NameAqua);
-            window.SetContentSize(new CGSize(options.Width, options.Height));
-            editor.ShowWorkspace(options.Workspace);
-            editor.SelectForSnapshot(options.Control, options.Layer, options.Scope);
-            editor.SetStatus("Snapshot preview. Output is off.");
-
-            var root = editor.RootView;
-            root.Frame = new CGRect(0, 0, options.Width, options.Height);
-            root.LayoutSubtreeIfNeeded();
-            root.Display();
-            Render(root, window.Appearance!, options.OutputPath);
+            var appearance = NSAppearance.GetAppearance(options.Dark ? NSAppearance.NameDarkAqua : NSAppearance.NameAqua)!;
+            if (options.OverlaySegment is { } segment)
+            {
+                var menu = document.FindProfile(document.Configuration.DefaultProfileId)?.RadialMenus.FirstOrDefault()
+                    ?? throw new InvalidOperationException("The default profile has no radial menu.");
+                using var panel = new RadialOverlay { Appearance = appearance };
+                panel.Wheel.Load(MacRadialOverlay.Preview(menu, segment - 1), preview: segment != 0);
+                Render(panel.Wheel, appearance, options.OutputPath);
+            }
+            else
+            {
+                var editor = new EditorWindow(new LiveController(), document);
+                editor.Window.Appearance = appearance;
+                editor.Window.SetContentSize(new CGSize(options.Width, options.Height));
+                editor.ShowWorkspace(options.Workspace);
+                editor.SelectForSnapshot(options.Control, options.Layer, options.Scope);
+                editor.SetStatus("Snapshot preview. Output is off.");
+                editor.RootView.Frame = new CGRect(0, 0, options.Width, options.Height);
+                Render(editor.RootView, appearance, options.OutputPath);
+            }
             Console.WriteLine(options.OutputPath);
         }
         catch (Exception exception)
@@ -129,6 +149,8 @@ internal static class Snapshot
 
     private static void Render(NSView view, NSAppearance appearance, string path)
     {
+        view.LayoutSubtreeIfNeeded();
+        view.Display();
         NSBitmapImageRep? bitmap = null;
         appearance.PerformAsCurrentDrawingAppearance(() =>
         {

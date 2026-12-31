@@ -201,8 +201,11 @@ profile-wide definitions through the same document. The first map pick stays
 local until a second member completes the pair. The header layer previews shared
 bindings, not platform overrides. Radial Menus are profile-wide: the editor
 keeps segment selection local, commits input swaps atomically, and uses
-`AvailableRadialActivations` to check all layers and scopes. Runtime selection
-still appears in the Mac status bar rather than an on-screen overlay.
+`AvailableRadialActivations` to check all layers and scopes. `LiveController`
+shows Core's radial state on the main thread in a nonactivating, click-through
+`NSPanel`. The Output OFF preview passes only labels, kinds and selection to
+the same view. Its timer is invalidated before output starts. Escape is local
+to the editor; the menu bar command cancels through Core without a global hook.
 The project requires the .NET 11 macOS workload and is built by path, not
 through `Ack05Enhanced.sln`.
 

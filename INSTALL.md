@@ -96,8 +96,8 @@ absolute path: `open -a "<path>/ACK05 Enhanced.app" --args "$PWD/examples/media-
   Use the menu bar item to reopen the editor, toggle output, or quit. With output
   OFF, closing the window quits. Quit always stops output and releases held keys.
 - Unsaved edits are kept as a recovery draft and offered on the next launch.
-- Try `examples/radial-media.json` in **Radial Menus** with Output OFF. The Mac
-  editor supports shared definitions; the on-screen overlay is Windows-only.
+- Try `examples/radial-media.json` in **Radial Menus** with Output OFF. Select
+  a row and choose **Preview Overlay** to see the wheel without sending input.
 
 ### Command-line tool
 

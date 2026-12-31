@@ -132,14 +132,21 @@ plays or pauses. Hold K7 for 250 ms to navigate instead. The first clockwise
 step selects Play or pause; the first counterclockwise step selects Previous
 track. Selecting a row in the editor never performs its action.
 
-On Windows, choose **Preview overlay** to check the wheel without executing
-anything. On macOS, the status bar shows the runtime selection; placement is
-saved but there is no overlay yet. At runtime, hold the activation input until
-the menu opens, navigate to a segment, then release activation to execute once.
-To cancel, release before selecting, switch Output OFF, disconnect, change the
-profile or configuration, or quit the app. **Escape** cancels on Windows only.
-On macOS, closing the editor window while output is active does not quit the
-app or cancel the menu.
+Choose **Preview Overlay** to check the wheel without executing actions. On
+macOS, keep Output OFF and select a row first. The preview highlights that
+row for four seconds. Escape or changing the selection dismisses it. Both
+placement modes use the display containing the pointer. The wheel ignores
+clicks: they go to the app underneath.
+
+At runtime, hold the activation input until the wheel opens. The first
+segment is at twelve o'clock. Navigate, then release activation to run the
+highlighted action once. Releasing without a selection cancels. To cancel
+after selecting, keep holding activation and press **Escape** on Windows or
+in the Mac editor. If another app has focus on macOS, use **Cancel Radial
+Menu** in the ACK05 menu bar item instead. Wait for the wheel to close before
+releasing. Switching Output OFF, disconnecting, changing the active profile or
+configuration, or quitting also cancels. Closing the Mac editor window while
+output is active does not quit the app or cancel the menu.
 
 Radial segments currently support Disabled, Keyboard Chord, Mouse Wheel, Open
 Target, and TG(n). Held layer output, Tap & Hold, Combo output, nested radial

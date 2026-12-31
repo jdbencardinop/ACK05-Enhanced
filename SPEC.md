@@ -44,19 +44,21 @@ Date: 2026-07-21
 - The menu starts with no selection. Forward selects segment zero, backward
   selects the last segment, subsequent pulses wrap, and activation release runs
   the selected leaf action exactly once. Release without selection cancels.
-- While open, activation and navigation events are consumed. Escape, Output OFF,
+- While open, activation and navigation events are consumed. Cancellation, Output OFF,
   disconnect, profile/config replacement, reset, and shutdown close without
   executing a segment.
 - Initial segment outputs are Disabled, Keyboard Chord, Mouse Wheel, Open Target,
   and TG(n). Held outputs, nested Tap & Hold, Combos, arbitrary command strings,
   and nested radial menus are rejected.
-- The continuous monochrome wheel has external labels, built-in Windows action
+- The continuous monochrome wheel has external labels, native action
   icons, a compact center, and a solid selected segment. Pointer placement clamps
   the complete 520 x 520 overlay inside the active monitor working area with a
-  16-pixel safety margin. Active-monitor center is available as an alternative.
+  16-pixel safety margin. On macOS use points and scale down to fit a smaller
+  visible frame. Active-monitor center is available as an alternative.
 - Radial Menus has a dedicated three-column editor for definitions, clockwise
-  segments, and settings. Windows also has a safe overlay preview. The macOS
-  editor lists the segments without executing actions or displaying an overlay.
+  segments, settings and a safe overlay preview. On macOS the preview requires
+  Output OFF. Escape cancels on Windows and in the Mac editor; the Mac menu
+  bar command also cancels when the editor is hidden.
 
 ## Implemented Instrument Workbench UI slice
 

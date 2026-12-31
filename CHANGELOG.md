@@ -4,9 +4,11 @@
 
 ### Added
 
+- Click-through macOS radial wheel with pointer or monitor-center placement,
+  a four-second Output OFF preview, editor Escape and menu bar cancellation.
 - Native macOS Radial Menus editor with shared inputs, timing, placement and
   4/6/8 labeled segments. `examples/radial-media.json` uses K7 and the roller
-  for playback and volume. The macOS runtime still uses the status bar.
+  for playback and volume.
 - Native macOS Combos editor: pick two members on the map, set active layers,
   order, trigger, release and timing, then choose a shared output. See
   `examples/combo-media.json` for K6 + K7 playback control.

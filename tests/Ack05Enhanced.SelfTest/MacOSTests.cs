@@ -3,6 +3,44 @@ using Ack05Enhanced.MacOS;
 
 internal static class MacOSTests
 {
+    internal static void RadialOverlay()
+    {
+        const Ack05RadialMenuPosition cursor = Ack05RadialMenuPosition.Cursor;
+        const Ack05RadialMenuPosition center = Ack05RadialMenuPosition.ActiveMonitorCenter;
+        Assert(MacRadialOverlay.Place(cursor, 640, 420, 0, 40, 1400, 840) == (380, 160, 520),
+            "an interior pointer should stay centered");
+        Assert(MacRadialOverlay.Place(cursor, -1600, -900, -1600, -870, 1600, 850) == (-1584, -854, 520),
+            "clamp left and bottom against the visible frame, not the screen origin");
+        Assert(MacRadialOverlay.Place(cursor, 0, 0, -1600, -870, 1600, 850) == (-536, -556, 520),
+            "clamp right and top with a 16-point margin");
+        Assert(MacRadialOverlay.Place(center, -1599, -850, -1600, -870, 1600, 850) == (-1060, -705, 520),
+            "monitor center ignores the pointer offset");
+        Assert(MacRadialOverlay.Place(cursor, 0, 900, 0, 0, 800, 480) == (16, 16, 448),
+            "shrink the entire square to fit a short display");
+
+        foreach (var count in new[] { 4, 6, 8 })
+        {
+            var menu = new Ack05RadialMenuDefinition
+            {
+                Id = "media", Name = "Media", Position = center,
+                Segments = Enumerable.Range(1, count).Select(i => new Ack05RadialMenuSegment
+                {
+                    Label = $"Slot {i}", Action = i == count ? Ack05Action.ToggleLayer(1) : Ack05Action.Disabled(),
+                }).ToArray(),
+            };
+            var preview = MacRadialOverlay.Preview(menu, count - 1);
+            Assert(preview.IsOpen && preview.Name == menu.Name && preview.Position == center &&
+                preview.SelectedIndex == count - 1 && preview.Labels.Length == count &&
+                preview.Labels[^1] == $"Slot {count}" && preview.ActionKinds[^1] == Ack05ActionKind.ToggleLayer,
+                "preview preserves the clockwise order and selection");
+            preview.Labels[0] = "Changed";
+            Assert(menu.Segments[0].Label == "Slot 1" && MacRadialOverlay.Preview(menu, -1).SelectedIndex == -1,
+                "the presentation snapshot must be independent of the document");
+            AssertThrows<ArgumentOutOfRangeException>(() => MacRadialOverlay.Preview(menu, count),
+                "an out-of-range preview selection must be rejected");
+        }
+    }
+
     internal static void KeyMapCoverage()
     {
         var unsupported = new HashSet<Ack05KeyboardKey>

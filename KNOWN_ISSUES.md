@@ -44,8 +44,9 @@ placement remains open before release.
 Status: open; hardware verification pending
 
 - ACK05 input and every synthetic output path are untested on real hardware.
-- Radial Menus have no on-screen overlay on macOS yet; navigation and leaf
-  output still run, and the editor status bar names the highlighted segment.
+- Escape cancels a radial menu only in the Mac editor, not globally. When
+  another app has focus, use **Cancel Radial Menu** in the ACK05 menu bar item.
+  Live placement across displays and full-screen Spaces needs manual validation.
 - Local builds are ad-hoc signed. macOS may treat each rebuild as a new app and
   ask for Input Monitoring and Accessibility again; remove the stale entry in
   System Settings if a toggle appears on but output does not start.
