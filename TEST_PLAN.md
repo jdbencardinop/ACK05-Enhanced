@@ -208,6 +208,22 @@ device owner does not have the bundled receiver, so this phase is blocked on har
 
 ## Hardware phase C: direct Bluetooth
 
+### Windows Probe: experimental GATT path
+
+Offline: `ble-watch` without `--subscribe`, or with any extra option, must
+exit with code 2 before discovery. The self-tests use a fake connection to
+check subscription order, ignored notifications, repeated pulses, held bits,
+all-up, short and full session ends, overflow, cancellation, partial setup
+and fresh input after reconnect. They do not exercise WinRT or a real remote.
+
+Hardware (separate opt-in): follow the Bluetooth diagnostic in `INSTALL.md`.
+Distinguish subscription success from actual key transitions. Record the
+hardware revision, all ten keys, Roller Press, both dial directions, any
+default shortcuts and reconnect while held. Stop with Ctrl+C. Do not send
+vendor commands or enable output. No hardware result is claimed here.
+
+### Earlier Windows HID observations
+
 Do not send the USB raw-mode command automatically. First record enumeration and
 read-only reports. If no usable state report exists, capture the official driver's
 traffic or defer support. Keep the BT transport feature-flagged until confirmed.

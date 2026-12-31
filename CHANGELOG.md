@@ -18,8 +18,10 @@
 - Portable profiles (schema v5): per-key and foreground process overrides,
   Shared / Windows / macOS editing, Use shared reset, and portable Copy, Paste,
   Cut and Undo actions. See `examples/portable-controls.json`.
-- Shared offline Bluetooth LE notification decoder and test fixtures. No
-  Bluetooth connection, device commands or new transport selection yet.
+- Shared offline Bluetooth LE notification decoder and test fixtures.
+- Experimental Windows Probe `ble-watch --subscribe` for an already paired
+  ACK05. It writes notification settings only. Bluetooth input is unverified
+  on hardware and is not enabled in the editor.
 
 - macOS command-line preview: the `ack05` tool reads the ACK05 through IOHID and
   sends keyboard shortcuts, media keys (volume, play/pause, next, previous), and

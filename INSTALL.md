@@ -5,9 +5,9 @@ A signed installer is not available yet. Use a stable .NET 11 SDK on both system
 
 ## Requirements
 
-- Windows 10 or Windows 11 x64
+- Windows 10 or Windows 11 x64 (the diagnostic Probe targets Windows 10 version 1809 or later)
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
-- An ACK05 that Windows can expose through the vendor HID collection
+- For editor output, an ACK05 that Windows can expose through the vendor HID collection
 
 Do not replace a driver, configure HidHide, change firmware, or re-pair the
 device for this tool. The application does not perform those operations.
@@ -23,6 +23,30 @@ dotnet run --project .\tests\Ack05Enhanced.SelfTest -c Release --no-build
 ```
 
 The self-test does not require ACK05 hardware.
+
+## Experimental Windows Bluetooth diagnostic
+
+The Probe can watch Bluetooth LE notifications from one already paired remote.
+The editor still uses HID. This diagnostic **writes notification settings**.
+It does not pair devices, enable vendor mode, launch targets or inject input.
+Default shortcuts from the remote may still reach the foreground app.
+
+Only if you intend to subscribe, run:
+
+```powershell
+dotnet run --project .\src\Ack05Enhanced.Probe -c Release -- ble-watch --subscribe
+```
+
+The Probe looks for a paired device with `ACK05` as a separate word in its
+name and checks for the expected Bluetooth service and notification channels.
+It refuses ambiguous matches. If the remote streams state, expect Down/Up
+events for keys and Roller Press, and one Pulse per reported dial step.
+Some revisions may require a vendor command that this diagnostic never sends.
+A connection alone does not confirm working input.
+
+Press Ctrl+C to stop reconnecting. On clean shutdown, the Probe attempts to
+restore the notification settings it changed while the device is connected.
+Restoration is not guaranteed after a disconnect or a forced exit.
 
 ## Start the editor
 

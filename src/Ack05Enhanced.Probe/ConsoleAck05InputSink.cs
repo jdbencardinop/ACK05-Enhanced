@@ -2,7 +2,7 @@ using Ack05Enhanced.Core;
 
 namespace Ack05Enhanced.Probe;
 
-internal sealed class ConsoleAck05InputSink : IAck05InputSink
+internal sealed class ConsoleAck05InputSink(string waitingFor = "ACK05 vendor collection") : IAck05InputSink
 {
     public ValueTask OnConnectionStatusAsync(
         Ack05ConnectionStatus status,
@@ -11,7 +11,7 @@ internal sealed class ConsoleAck05InputSink : IAck05InputSink
         var line = status.State switch
         {
             Ack05ConnectionState.WaitingForDevice when status.Message is null =>
-                "Waiting for ACK05 vendor collection...",
+                $"Waiting for {waitingFor}...",
             Ack05ConnectionState.WaitingForDevice =>
                 $"Waiting for ACK05: {status.Message}",
             Ack05ConnectionState.Connected =>
