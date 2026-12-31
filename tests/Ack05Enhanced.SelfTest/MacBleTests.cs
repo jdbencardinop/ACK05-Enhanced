@@ -41,11 +41,13 @@ internal static class MacBleTests
             }
 
             session.Subscribed(3);
+            session.Received(2, []);
             session.Received(3, BleFixtures.HeldClockwise);
             session.Fail("late");
             session.Dispose();
             link.Expect([.. actions.Take(stop), "dispose"]);
-            if (!session.Ended || session.Frames != 0 || session.Error is not null)
+            if (!session.Ended || session.StateNotifications != 0 || session.Acknowledgements != 0 ||
+                session.Error is not null)
             {
                 throw new InvalidOperationException("Late callbacks changed a cancelled session.");
             }
@@ -78,7 +80,8 @@ internal static class MacBleTests
         live.Received(3, BleFixtures.State(0));
         disconnected.Expect("connect", "discover", "subscribe 2", "subscribe 3",
             "Subscribed. Waiting for raw state; no vendor command sent.", "K1 Down", "dispose");
-        if (live.Error != "disconnected" || live.Frames != 1)
+        if (live.Error != "disconnected" || live.Frames != 1 || live.StateNotifications != 1 ||
+            live.Transitions != 1 || live.SessionEnds != 0)
         {
             throw new InvalidOperationException("Disconnect after valid input must preserve the first failure.");
         }
@@ -86,6 +89,8 @@ internal static class MacBleTests
 
     internal static void Notifications()
     {
+        CheckQuietSession();
+        CheckEndDuringSetup();
         foreach (var end in new[] { BleFixtures.Reconnect, BleFixtures.Reconnect[..2] })
         {
             var link = new RecordingLink();
@@ -93,10 +98,12 @@ internal static class MacBleTests
             session.Found(1, "ACK05");
             session.Connected();
             session.CharacteristicsReady();
+            session.Received(2, []);
             session.Subscribed(3);
             session.Received(3, BleFixtures.HeldClockwise);
             link.Expect("connect", "discover", "subscribe 2");
             session.Subscribed(2);
+            session.Received(2, end);
             session.Received(3, BleFixtures.HeldClockwise);
             link.Expect("connect", "discover", "subscribe 2", "subscribe 3");
             session.Subscribed(3);
@@ -111,14 +118,70 @@ internal static class MacBleTests
             session.Received(3, BleFixtures.State(4));
             session.Received(3, end);
             session.Received(3, BleFixtures.State(0));
+            session.Received(2, []);
             link.Expect("connect", "discover", "subscribe 2", "subscribe 3",
                 "Subscribed. Waiting for raw state; no vendor command sent.",
                 "K1 Down", "RollerPress Down", "RollerClockwise Pulse", "RollerClockwise Pulse",
                 "K1 Up", "RollerPress Up", "RollerCounterClockwise Pulse", "K3 Down", "dispose");
-            if (!session.Ended || session.Error is not null || session.Frames != 4)
+            if (!session.Ended || session.Error is not null || session.Acknowledgements != 4 ||
+                session.StateNotifications != 9 || session.IgnoredStates != 3 || session.EarlySnapshots != 1 ||
+                session.Frames != 4 || session.SessionEnds != 1 || session.Transitions != 8)
             {
-                throw new InvalidOperationException("Incorrect BLE session boundary or snapshot count.");
+                throw new InvalidOperationException("Incorrect BLE session boundary or notification totals.");
             }
+        }
+    }
+
+    private static void CheckQuietSession()
+    {
+        var link = new RecordingLink();
+        using var session = new MacBleObservation(link, link.Log.Add);
+        session.Received(2, []);
+        session.Found(1, "ACK05");
+        session.Connected();
+        session.CharacteristicsReady();
+        session.Subscribed(2);
+        session.Subscribed(3);
+        session.Received(1, BleFixtures.Reconnect);
+        if (session.StateNotifications != 0 || session.Acknowledgements != 0)
+        {
+            throw new InvalidOperationException("Counted callbacks outside an active channel.");
+        }
+
+        session.Received(3, BleFixtures.Battery);
+        if (session.StateNotifications != 1 || session.IgnoredStates != 1 || session.Frames != 0)
+        {
+            throw new InvalidOperationException("Ignored state was mistaken for silence or input.");
+        }
+
+        session.Received(3, BleFixtures.State(0));
+        session.Received(3, BleFixtures.State(0));
+        session.Dispose();
+        link.Expect("connect", "discover", "subscribe 2", "subscribe 3",
+            "Subscribed. Waiting for raw state; no vendor command sent.", "dispose");
+        if (session.StateNotifications != 3 || session.Frames != 2 || session.Transitions != 0 ||
+            session.SessionEnds != 0)
+        {
+            throw new InvalidOperationException("Unchanged snapshots must not generate transitions.");
+        }
+    }
+
+    private static void CheckEndDuringSetup()
+    {
+        var link = new RecordingLink();
+        using var session = new MacBleObservation(link, link.Log.Add);
+        session.Found(1, "ACK05");
+        session.Connected();
+        session.CharacteristicsReady();
+        session.Subscribed(2);
+        session.Received(3, BleFixtures.HeldClockwise);
+        session.Received(3, BleFixtures.Reconnect);
+        session.Subscribed(3);
+        link.Expect("connect", "discover", "subscribe 2", "subscribe 3", "dispose");
+        if (!session.Ended || session.StateNotifications != 2 || session.EarlySnapshots != 1 ||
+            session.SessionEnds != 1 || session.Frames != 0 || session.Transitions != 0)
+        {
+            throw new InvalidOperationException("Early state changed the streaming result or lost the end marker.");
         }
     }
 

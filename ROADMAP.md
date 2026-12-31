@@ -15,8 +15,11 @@ scope boundaries.
    not live BLE output. Both change notification settings and require separate
    authorization. Neither sends vendor commands. Keep Output OFF.
 
-   Direct Bluetooth failed in a Windows trial. Do not assume USB vendor HID is
-   available over BLE. For each OS and hardware revision, verify that service
+   One [Windows BLE trial](TEST_PLAN.md#windows-ble-observation) delivered
+   eight `0003` notifications but no decoded input during a session that
+   included button and dial tests. This does not establish that vendor mode
+   is required. macOS hardware remains untested. Do not assume USB vendor HID
+   is available over BLE. For each OS and hardware revision, verify that service
    `FFE0` is visible and that the diagnostic subscribes to `0002` before
    `0003`. A successful subscription does not prove input works. Record
    whether `0003` reports K1–K10 and Roller Press down/up transitions and

@@ -18,7 +18,13 @@ public sealed class MacBleObservation(IMacBleLink link, Action<string> report) :
     private readonly Ack05TransitionTracker _tracker = new();
 
     public bool Ended => _phase == Phase.Ended;
+    public int Acknowledgements { get; private set; }
+    public int StateNotifications => IgnoredStates + EarlySnapshots + Frames + SessionEnds;
+    public int IgnoredStates { get; private set; }
+    public int EarlySnapshots { get; private set; }
     public int Frames { get; private set; }
+    public int SessionEnds { get; private set; }
+    public int Transitions { get; private set; }
     public string? Error { get; private set; }
 
     public void Found(int connectedServiceMatches, string? name)
@@ -74,20 +80,36 @@ public sealed class MacBleObservation(IMacBleLink link, Action<string> report) :
 
     public void Received(ushort characteristic, ReadOnlySpan<byte> data)
     {
-        if (_phase is not (Phase.State or Phase.Streaming))
+        if (characteristic == Ack05BleProtocol.Acknowledgement &&
+            _phase is Phase.Acknowledgement or Phase.State or Phase.Streaming)
+        {
+            Acknowledgements++;
+            return;
+        }
+
+        if (characteristic != Ack05BleProtocol.State || _phase is not (Phase.State or Phase.Streaming))
         {
             return;
         }
 
         switch (Ack05BleProtocol.Decode(characteristic, data, out var snapshot))
         {
+            case Ack05BleNotification.Ignore:
+                IgnoredStates++;
+                break;
             case Ack05BleNotification.SessionEnd:
+                SessionEnds++;
                 Dispose();
                 break;
-            case Ack05BleNotification.Snapshot when _phase == Phase.Streaming:
+            case Ack05BleNotification.Snapshot when _phase == Phase.State:
+                // A value may arrive before CoreBluetooth confirms the subscription.
+                EarlySnapshots++;
+                break;
+            case Ack05BleNotification.Snapshot:
                 Frames++;
                 foreach (var input in _tracker.Apply(snapshot))
                 {
+                    Transitions++;
                     report($"{input.Control} {input.Type}");
                 }
                 break;
