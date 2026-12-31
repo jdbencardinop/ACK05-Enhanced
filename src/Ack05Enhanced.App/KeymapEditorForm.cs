@@ -1104,11 +1104,11 @@ public sealed partial class KeymapEditorForm : Form
         _radialName.Leave += (_, _) => CommitRadialMenuMetadata();
         editor.Controls.Add(InspectorField("Name", "Reusable menu label.", _radialName));
 
-        ConfigureRadialControlPicker(_radialActivation, CommitRadialMenuMetadata);
+        ConfigureRadialControlPicker(_radialActivation);
         editor.Controls.Add(InspectorField("Activation", "Hold to open; release to run.", _radialActivation));
-        ConfigureRadialControlPicker(_radialForward, CommitRadialMenuMetadata);
+        ConfigureRadialControlPicker(_radialForward, BindingCandidates);
         editor.Controls.Add(InspectorField("Forward", "Move one segment clockwise.", _radialForward));
-        ConfigureRadialControlPicker(_radialBackward, CommitRadialMenuMetadata);
+        ConfigureRadialControlPicker(_radialBackward, BindingCandidates);
         editor.Controls.Add(InspectorField("Backward", "Move one segment counter-clockwise.", _radialBackward));
 
         _radialHoldThreshold.Minimum = Ack05RadialMenuDefinition.MinimumHoldThresholdMs;
@@ -1163,12 +1163,15 @@ public sealed partial class KeymapEditorForm : Form
         return workspace;
     }
 
-    private void ConfigureRadialControlPicker(ComboBox picker, Action commit)
+    private void ConfigureRadialControlPicker(ComboBox picker, IReadOnlyList<Ack05Control>? controls = null)
     {
         picker.DropDownStyle = ComboBoxStyle.DropDownList;
         picker.Dock = DockStyle.Fill;
-        picker.Items.AddRange(BindingCandidates.Cast<object>().ToArray());
-        picker.SelectedIndexChanged += (_, _) => commit();
+        if (controls is not null)
+        {
+            picker.Items.AddRange(controls.Cast<object>().ToArray());
+        }
+        picker.SelectedIndexChanged += (_, _) => CommitRadialMenuMetadata();
     }
 
     private Control BuildFutureWorkspace(string title, string description)
@@ -3286,6 +3289,7 @@ public sealed partial class KeymapEditorForm : Form
             _radialPosition.Enabled = enabled;
             _radialSegmentCount.Enabled = enabled;
             _radialSegmentLabel.Enabled = enabled;
+            _radialActivation.Items.Clear();
             _radialSegments.Items.Clear();
             _radialTargetLayer.Items.Clear();
             _radialTargetLayer.Items.AddRange(profile.Layers
@@ -3302,6 +3306,10 @@ public sealed partial class KeymapEditorForm : Form
             }
 
             _radialName.Text = definition.Name;
+            _radialActivation.Items.AddRange(AvailableRadialActivations(profile, definition.Id)
+                .Where(control => control != definition.ForwardControl && control != definition.BackwardControl)
+                .Cast<object>()
+                .ToArray());
             _radialActivation.SelectedItem = definition.ActivationControl;
             _radialForward.SelectedItem = definition.ForwardControl;
             _radialBackward.SelectedItem = definition.BackwardControl;
@@ -3555,14 +3563,10 @@ public sealed partial class KeymapEditorForm : Form
             return;
         }
 
-        var comboControls = profile.Combos.SelectMany(combo => combo.Controls).ToHashSet();
-        var usedActivation = profile.RadialMenus.Select(menu => menu.ActivationControl).ToHashSet();
-        var activation = BindingCandidates.FirstOrDefault(control =>
-            control is not (Ack05Control.RollerClockwise or Ack05Control.RollerCounterClockwise) &&
-            !comboControls.Contains(control) && !usedActivation.Contains(control));
-        if (comboControls.Contains(activation) || usedActivation.Contains(activation))
+        var available = AvailableRadialActivations(profile);
+        if (available.Length == 0)
         {
-            UpdateStatus("No free held control is available for another Radial Menu activation.");
+            UpdateStatus("No free activation. Check Combos, Tap & Hold assignments and existing Radial Menus.");
             return;
         }
 
@@ -3578,7 +3582,7 @@ public sealed partial class KeymapEditorForm : Form
         {
             Id = $"radial{idIndex}",
             Name = "Main Wheel",
-            ActivationControl = activation,
+            ActivationControl = available[0],
             ForwardControl = Ack05Control.RollerClockwise,
             BackwardControl = Ack05Control.RollerCounterClockwise,
             Segments = labels.Select(label => new Ack05RadialMenuSegment

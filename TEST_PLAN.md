@@ -118,6 +118,19 @@ or Discard choice was made and the user's recovery data was not changed.
    a number and reopen. Check all values, short-press bindings, deletion and
    Undo. Repeat at minimum width and in dark appearance.
 
+### Windows activation selection (offline, Output OFF)
+
+1. In a copy of `examples/radial-media.json`, assign Tap & Hold to K1.
+   Try Shared on layer 0, then Windows and macOS overrides on layer 1
+   separately. In each case, **+ New** should use K2. Undo and Redo should
+   remove and restore only the new menu.
+2. Switch menus. **Activation** should retain the current key but exclude
+   other activations, Combo members, Tap & Hold keys, rotation and the
+   selected menu's navigation controls. Change activation, then change the
+   hold threshold. Save and reopen the copy to verify both edits.
+3. Reserve all numbered keys. **+ New** should use Roller Press. Undo, Redo,
+   then try **+ New** again. Expect a message and no extra Undo entry.
+
 ### Windows manual UI and placement
 
 1. Open Radial Menus, create a definition, and confirm the editor exposes the
