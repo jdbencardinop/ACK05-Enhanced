@@ -53,6 +53,23 @@ pressed-key registry. Hosts inject four adapters: `IAck05ReportSourceFactory`,
 `IAck05InputInjector`, `IForegroundProcessProvider`, and an optional
 `IAck05TargetLauncher` (null disables Open Target and raises a notification).
 
+`IAck05ReportSource.TryDecodeSnapshot` defaults to the HID decoder. The input
+service passes successful decodes to `Ack05InputSession.ProcessSnapshot` and
+ignores rejected reports without changing held state. A zero-byte read ends
+the session. Before source disposal, `OnSessionResetAsync` gives raw observers
+non-cancelable reset events. Configured sinks instead reset the keymap directly:
+feeding forced releases through normal routing could commit a pending tap or
+the selected radial action.
+
+The offline `Ack05BleProtocol` follows the
+[ACK05 BLE protocol notes](https://github.com/LiveNL/ack05d/blob/2b5502d993fa7255bad841e2d2a734316353202b/docs/PROTOCOL.md).
+On service `FFE0`, only `0003` supplies input. The documented ten-byte `02 F0`
+state includes the held mask and optional dial pulse. `02 F8` ends the session;
+adapters must discard stale notifications and reconnect, not synthesize an
+all-up frame. Ignore `0002` acknowledgements, battery frames and malformed
+input for routing. Empty notifications are not zero-byte stream reads. No
+platform BLE adapter or hardware validation is included yet.
+
 Configuration/profile/disconnect/shutdown changes run panic release before state
 replacement. A held synthetic key therefore receives key-up even if layer or
 profile semantics change while it is down.

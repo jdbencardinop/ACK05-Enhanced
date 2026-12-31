@@ -7,6 +7,10 @@ public interface IAck05ReportSource : IAsyncDisposable
     ValueTask<int> ReadAsync(
         Memory<byte> buffer,
         CancellationToken cancellationToken);
+
+    /// <summary>False skips a report without changing held state. Zero bytes from ReadAsync ends the session.</summary>
+    bool TryDecodeSnapshot(ReadOnlySpan<byte> report, out Ack05Snapshot snapshot) =>
+        Ack05RawReportDecoder.TryDecode(report, out snapshot, out _);
 }
 
 public interface IAck05ReportSourceFactory
@@ -36,6 +40,18 @@ public interface IAck05InputSink
     ValueTask OnInputAsync(
         LayerRoutedEvent input,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Raw observers receive forced releases. Keymap sinks must cancel their own
+    /// pending gestures instead of treating these as deliberate physical releases.
+    /// </summary>
+    async ValueTask OnSessionResetAsync(IReadOnlyList<LayerRoutedEvent> releases)
+    {
+        foreach (var release in releases)
+        {
+            await OnInputAsync(release, CancellationToken.None);
+        }
+    }
 }
 
 public sealed class Ack05InputServiceOptions

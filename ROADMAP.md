@@ -13,8 +13,9 @@ scope boundaries.
    Windows user trial. Do not assume USB vendor HID is available over BLE.
    Verify the hardware revision, connection behavior and dial click separately
    on each OS. No automatic driver, pairing or firmware changes.
-   Verify USB cable,
-   receiver and Bluetooth independently before advertising transport support.
+   Core now decodes synthetic GATT notifications offline. Windows and macOS
+   adapters are next. Verify USB cable, receiver and Bluetooth independently
+   before advertising transport support.
 4. After stabilization, publish self-contained builds with checksums, a
    runtime patch/rebuild policy, signing and macOS notarization.
 

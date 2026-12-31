@@ -17,6 +17,16 @@ Expected:
 - A simulated disconnect resets held Layer 1 inputs, disposes the source, and
   reconnects to a second source.
 - Shutdown resets held input using a non-cancelable sink notification.
+- Offline BLE fixtures cover 11 held bits, repeated pulses, all-up, ignored
+  acknowledgements, battery and malformed notifications, and a fresh session
+  after `02 F8`. These are synthetic frames, not a hardware compatibility test.
+- Configured teardown cancels pending taps and Combo members before disposal,
+  releases held chords once, and closes a selected radial menu without firing
+  on EOF, read error or Stop. An actual release still executes the selection.
+- Simulate a key-up failure until source disposal. Stopped retries the retained
+  key before explicit cleanup, and the service reports an error without reconnecting.
+- If the foreground monitor fails first and the retry also fails, keep the error
+  visible. Report Stopped only after cleanup successfully releases the key.
 - Schema v1-v4 load into schema v5, and `openTarget` round-trips its target.
 - Injected Windows and macOS scopes resolve shortcuts, release keys, select
   profiles and validate inactive overrides without native input or output.
