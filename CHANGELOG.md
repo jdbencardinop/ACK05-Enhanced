@@ -2,7 +2,33 @@
 
 ## Unreleased
 
+### Added
+
+- Portable profiles (schema v5): per-key and foreground process overrides,
+  Shared / Windows / macOS editing, Use shared reset, and portable Copy, Paste,
+  Cut and Undo actions. See `examples/portable-controls.json`.
+
+- macOS command-line preview: the `ack05` tool reads the ACK05 through IOHID and
+  sends keyboard shortcuts, media keys (volume, play/pause, next, previous), and
+  scrolling through CGEvent. It uses the same configuration files and keymap
+  engine as Windows. It has not yet been tested with ACK05 hardware.
+- macOS keymap editor preview: a native AppKit app with the same Instrument
+  Workbench layout as Windows, in light and dark appearances. It edits the
+  Keymap and Profiles, supports undo/redo, recovery drafts, Open Recent, and
+  shortcut capture, and runs Output ON from a menu bar item so output continues
+  with the window closed. Tap & Hold, Combos, and Radial Menus are read-only on
+  macOS. It has not yet been tested with ACK05 hardware.
+- `examples/media-controls.json`: roller for volume, roller press and K2 for
+  play/pause, K1/K3 for previous/next track, and K4 for mute.
+
 ### Changed
+
+- All projects now target .NET 11. The AppKit deployment minimum is macOS 14.
+  Older profiles load into v5; use Save As for compatibility with older editors.
+
+- The Output ON runtime now lives in the OS-neutral Core, so Windows and macOS
+  share profile switching, layers, Tap & Hold, Combos, Radial Menus, and
+  panic release.
 
 - Minimize now hides the editor in the Windows system tray. Use the remote icon
   to check status, restore the editor, toggle output, or quit. Closing the
@@ -22,6 +48,18 @@
 
 ### Fixed
 
+- The Windows editor keeps **Use shared** visible at minimum width and accepts
+  macOS paths in Open Target. Windows rejects those paths before shell launch.
+- Open Target validation accepts absolute Windows and macOS paths on either
+  system, so a shared configuration loads everywhere and the self-tests pass on
+  macOS. A path for the other system fails at launch with a notification.
+- Open Target validation no longer reads this computer's environment, so a
+  Windows-only `%USERPROFILE%\Documents` target no longer makes a shared profile
+  invalid on macOS. Variables expand when the target opens.
+- Saving or reapplying an unchanged configuration while Output is ON no longer
+  resets toggled layers or releases held keys.
+- The macOS app CI job builds with the Xcode version the .NET 11 macOS workload
+  targets instead of an older SDK.
 - Radial overlay rendering no longer blends antialiased edges against the
   transparency key, removing colored fringes around external labels and leaders.
 - Radial pointer placement now keeps the complete overlay inside the active

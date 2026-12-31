@@ -2,7 +2,7 @@
 
 ## Current preparation status (2026-07-21)
 
-- Local Release build and the 43/43 deterministic self-test have passed.
+- Local Release build and the 50/50 deterministic self-test have passed.
 - The public `46slv/ACK05-Enhanced` repository is connected and its first Windows
   GitHub Actions build/self-test run passed.
 - Public visibility, the `ACK05-Enhanced` repository name, and MIT license are
@@ -33,7 +33,7 @@
 - [x] Release build completes with zero warnings and errors.
 - [x] Deterministic self-test reports the documented total.
 - [x] GitHub Actions Windows workflow passes from a clean checkout.
-- [ ] Schema v1-v3 migration and schema-v4 round-trip remain covered.
+- [ ] Schema v1-v4 migration and schema-v5 round-trip across both OS scopes remain covered.
 
 ## Manual verification
 

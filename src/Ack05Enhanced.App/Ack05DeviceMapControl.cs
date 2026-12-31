@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using Ack05Enhanced.Core;
 using System.Diagnostics;
+using static Ack05Enhanced.Core.Ack05ActionFormatting;
 using System.Drawing.Drawing2D;
 
 namespace Ack05Enhanced.App;
@@ -34,6 +36,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
     internal event Action<Ack05Control>? ActionDropped;
     internal event Action<string>? ComboSelected;
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Ack05Control? SelectedControl
     {
         get => _selectedControl;
@@ -52,22 +55,26 @@ internal sealed class Ack05DeviceMapControl : UserControl
     internal void LoadMap(
         Ack05Profile profile,
         int layerIndex,
-        bool showCombos = false)
+        bool showCombos = false,
+        Ack05Scope scope = Ack05Scope.Shared)
     {
         var layer = profile.Layers.Single(item => item.Index == layerIndex);
+        Ack05Action ActionFor(Ack05Control control) =>
+            layer.Bindings.SingleOrDefault(binding => binding.Control == control)?.ActionFor(scope)
+                ?? Ack05ConfigurationEditing.DefaultActionForLayer(layerIndex);
         _layerLabel.Text = $"ACK05  •  Layer {layerIndex}";
 
         foreach (var pair in _buttons)
         {
-            var action = ActionFor(layer, pair.Key);
-            pair.Value.ActionText = CompactAction(action, profile);
-            _toolTip.SetToolTip(pair.Value, $"{pair.Key}: {FullAction(action, profile)}");
+            var action = ActionFor(pair.Key);
+            pair.Value.ActionText = CompactAction(action, profile, keys => PlatformCompactChord(keys, scope));
+            _toolTip.SetToolTip(pair.Value, $"{pair.Key}: {FullAction(action, profile, keys => PlatformChord(keys, scope))}");
         }
 
         _roller.LoadActions(
-            ActionFor(layer, Ack05Control.RollerCounterClockwise),
-            ActionFor(layer, Ack05Control.RollerClockwise),
-            ActionFor(layer, Ack05Control.RollerPress));
+            ActionFor(Ack05Control.RollerCounterClockwise),
+            ActionFor(Ack05Control.RollerClockwise),
+            ActionFor(Ack05Control.RollerPress), scope);
         LoadComboBadges(profile, layerIndex, showCombos);
         UpdateSelection();
     }
@@ -370,95 +377,6 @@ internal sealed class Ack05DeviceMapControl : UserControl
         _roller.SelectedControl = _selectedControl;
     }
 
-    private static Ack05Action ActionFor(Ack05Layer layer, Ack05Control control) =>
-        layer.Bindings.SingleOrDefault(binding => binding.Control == control)?.Action
-            ?? Ack05Action.Disabled();
-
-    private static string CompactAction(Ack05Action action, Ack05Profile? profile = null)
-    {
-        var value = action.Kind switch
-        {
-            Ack05ActionKind.Disabled => "—",
-            Ack05ActionKind.Transparent => "TRNS",
-            Ack05ActionKind.KeyboardChord => string.Join("+", action.Keys ?? []),
-            Ack05ActionKind.MouseWheel => $"Wheel {action.WheelSteps:+#;-#;0}",
-            Ack05ActionKind.OpenTarget => "OPEN",
-            Ack05ActionKind.MomentaryLayer => $"MO({action.TargetLayer})",
-            Ack05ActionKind.ToggleLayer => $"TG({action.TargetLayer})",
-            Ack05ActionKind.TapToggleHoldLayer => $"T/H({action.TargetLayer})",
-            Ack05ActionKind.TapHold => CompactTapHold(action, profile),
-            _ => action.Kind.ToString(),
-        };
-        return value.Length <= 11 ? value : value[..10] + "…";
-    }
-
-    private static string CompactTapHold(Ack05Action action, Ack05Profile? profile)
-    {
-        var definition = profile?.TapHolds.FirstOrDefault(item => string.Equals(
-            item.Id,
-            action.TapHoldId,
-            StringComparison.OrdinalIgnoreCase));
-        return definition is null
-            ? $"TH({action.TapHoldId})"
-            : $"{CompactTapHoldSlot(definition.OnTap)}/{CompactTapHoldSlot(definition.OnHold)}";
-    }
-
-    private static string CompactTapHoldSlot(Ack05Action action) => action.Kind switch
-    {
-        Ack05ActionKind.Disabled => "—",
-        Ack05ActionKind.KeyboardChord => string.Join("+", (action.Keys ?? []).Select(CompactKeyboardKey)),
-        Ack05ActionKind.MouseWheel => $"Wh{action.WheelSteps:+#;-#;0}",
-        Ack05ActionKind.OpenTarget => "Open",
-        Ack05ActionKind.MomentaryLayer => $"MO({action.TargetLayer})",
-        Ack05ActionKind.ToggleLayer => $"TG({action.TargetLayer})",
-        _ => CompactAction(action),
-    };
-
-    private static string CompactKeyboardKey(Ack05KeyboardKey key) => key switch
-    {
-        Ack05KeyboardKey.Backspace => "Bksp",
-        Ack05KeyboardKey.Escape => "Esc",
-        Ack05KeyboardKey.LeftControl => "LCtrl",
-        Ack05KeyboardKey.RightControl => "RCtrl",
-        Ack05KeyboardKey.LeftShift => "LShift",
-        Ack05KeyboardKey.RightShift => "RShift",
-        Ack05KeyboardKey.LeftAlt => "LAlt",
-        Ack05KeyboardKey.RightAlt => "RAlt",
-        Ack05KeyboardKey.LeftWindows => "LWin",
-        Ack05KeyboardKey.RightWindows => "RWin",
-        Ack05KeyboardKey.ArrowUp => "Up",
-        Ack05KeyboardKey.ArrowDown => "Down",
-        Ack05KeyboardKey.ArrowLeft => "Left",
-        Ack05KeyboardKey.ArrowRight => "Right",
-        _ => key.ToString(),
-    };
-
-    private static string FullAction(Ack05Action action, Ack05Profile? profile = null) =>
-        action.Kind switch
-        {
-            Ack05ActionKind.Disabled => "Disabled",
-            Ack05ActionKind.Transparent => "Transparent (fall through)",
-            Ack05ActionKind.KeyboardChord => string.Join(" + ", action.Keys ?? []),
-            Ack05ActionKind.MouseWheel => $"Mouse wheel {action.WheelSteps:+#;-#;0}",
-            Ack05ActionKind.OpenTarget => $"Open {action.Target}",
-            Ack05ActionKind.MomentaryLayer => $"Momentary Layer {action.TargetLayer}",
-            Ack05ActionKind.ToggleLayer => $"Toggle Layer {action.TargetLayer}",
-            Ack05ActionKind.TapToggleHoldLayer => $"Tap Toggle / Hold Layer {action.TargetLayer}",
-            Ack05ActionKind.TapHold => FullTapHold(action, profile),
-            _ => action.Kind.ToString(),
-        };
-
-    private static string FullTapHold(Ack05Action action, Ack05Profile? profile)
-    {
-        var definition = profile?.TapHolds.FirstOrDefault(item => string.Equals(
-            item.Id,
-            action.TapHoldId,
-            StringComparison.OrdinalIgnoreCase));
-        return definition is null
-            ? $"Tap & Hold {action.TapHoldId}"
-            : $"Tap & Hold {definition.Id}: Tap {FullAction(definition.OnTap)} / Hold {FullAction(definition.OnHold)}";
-    }
-
     private sealed class Ack05DeviceSurface : Panel
     {
         private Rectangle _deviceFrame;
@@ -471,6 +389,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             ResizeRedraw = true;
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Rectangle DeviceFrame
         {
             get => _deviceFrame;
@@ -481,6 +400,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal (Point First, Point Second)? ComboConnector
         {
             get => _comboConnector;
@@ -554,6 +474,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             _motionTimer.Tick += (_, _) => TickMotion();
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string KeyText
         {
             get => _keyText;
@@ -569,6 +490,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string ActionText
         {
             get => _actionText;
@@ -584,6 +506,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool IsSelected
         {
             get => _isSelected;
@@ -599,6 +522,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool IsComboHighlighted
         {
             get => _isComboHighlighted;
@@ -746,9 +670,13 @@ internal sealed class Ack05DeviceMapControl : UserControl
             BackColor = Color.Transparent;
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string ComboId { get; init; } = string.Empty;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Ack05Control[] MemberControls { get; init; } = [];
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string OutputText { get; init; } = string.Empty;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal string ScopeText { get; init; } = string.Empty;
 
         protected override void OnMouseEnter(EventArgs e)
@@ -802,6 +730,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
         private Ack05Action _counterClockwise = Ack05Action.Disabled();
         private Ack05Action _clockwise = Ack05Action.Disabled();
         private Ack05Action _press = Ack05Action.Disabled();
+        private Ack05Scope _scope;
         private Ack05Control? _selectedControl;
         private bool _isComboHighlighted;
 
@@ -826,6 +755,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
 
         internal event Action<Ack05Control>? ControlSelected;
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Ack05Control? SelectedControl
         {
             get => _selectedControl;
@@ -841,6 +771,7 @@ internal sealed class Ack05DeviceMapControl : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool IsComboHighlighted
         {
             get => _isComboHighlighted;
@@ -869,8 +800,10 @@ internal sealed class Ack05DeviceMapControl : UserControl
         internal void LoadActions(
             Ack05Action counterClockwise,
             Ack05Action clockwise,
-            Ack05Action press)
+            Ack05Action press,
+            Ack05Scope scope)
         {
+            _scope = scope;
             _counterClockwise = counterClockwise;
             _clockwise = clockwise;
             _press = press;
@@ -963,7 +896,8 @@ internal sealed class Ack05DeviceMapControl : UserControl
                 Math.Clamp(inner.Height / 8F, 7F, 9F),
                 FontStyle.Bold,
                 GraphicsUnit.Pixel);
-            var pressText = CompactAction(_press);
+            string Label(Ack05Action action) => CompactAction(action, chord: keys => PlatformCompactChord(keys, _scope));
+            var pressText = Label(_press);
             TextRenderer.DrawText(
                 e.Graphics,
                 _press.Kind == Ack05ActionKind.Disabled ? "PRESS" : pressText,
@@ -976,13 +910,13 @@ internal sealed class Ack05DeviceMapControl : UserControl
                 e.Graphics,
                 new Rectangle(circle.Left + circle.Width / 12, circle.Bottom - circle.Height / 4, circle.Width * 5 / 12, circle.Height / 6),
                 "CCW",
-                CompactAction(_counterClockwise),
+                Label(_counterClockwise),
                 _selectedControl == Ack05Control.RollerCounterClockwise);
             DrawDirection(
                 e.Graphics,
                 new Rectangle(circle.Left + circle.Width / 2, circle.Bottom - circle.Height / 4, circle.Width * 5 / 12, circle.Height / 6),
                 "CW",
-                CompactAction(_clockwise),
+                Label(_clockwise),
                 _selectedControl == Ack05Control.RollerClockwise);
 
             if (Focused && ShowFocusCues)

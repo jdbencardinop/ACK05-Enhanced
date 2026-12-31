@@ -31,7 +31,9 @@ require a later key-up, such as MO and Tap & Hold.
 
 1. Select the key, Tap slot, or Combo output to edit.
 2. Choose **Open Target** in Common or Targets.
-3. Paste an absolute HTTP/HTTPS URL, or browse for a file or folder.
+3. Paste an absolute Windows or macOS path or an HTTP/HTTPS URL. Browse selects
+   a local file or folder. If the path only works on one OS, set it as an
+   override for that OS rather than a Shared binding.
 4. Choose **Use target**. The draft updates immediately; choose Save to persist it.
 5. Turn **Output ON** when you want physical ACK05 presses to open targets.
 
@@ -141,8 +143,25 @@ stop output, release held keys, and exit. The next launch starts with output off
 ## Profiles and files
 
 Profiles can match the foreground process name; an unmatched process uses the
-default profile. Configuration is versioned JSON. Schema v1/v2 files load into
-the current schema-v4 model without silently converting legacy Tap-Hold actions.
+default profile. Schema v1-v4 files load without translating literal chords or
+changing legacy Tap-Hold behavior. **Save writes v5**. Use **Save As** if the
+old editor still needs the original.
+
+1. Open [portable-controls.json](examples/portable-controls.json). Start in
+   **Shared**. Pick K5 and choose **Copy** from Common. Both computers share
+   the binding: Ctrl+C on Windows, Command+C on macOS.
+2. Pick **Windows** or **macOS** in the selector beside the layer controls.
+   The inspector shows whether the key inherits its action. Assign another
+   action to override just this key on this layer. **Use shared** removes
+   that override. **Disabled** instead silences this key on the selected OS.
+3. In Profiles, set the foreground process name for the selected scope and
+   apply the profile. Clear the platform field to inherit the shared name.
+   The profile ID, display name and layer structure are always shared.
+4. Save one file and sync it yourself. Changing the editor selector does not
+   switch the running OS. Output always uses the local computer's bindings.
+
+To send literal Ctrl+C on both computers, choose the individual keys rather
+than **Copy**. See [the JSON examples](CONFIG_FORMAT.md#portable-bindings-v5).
 
 Personal `ack05-config.json` files at the repository root are ignored by Git.
 Place deliberate shareable examples under `examples/` after removing private

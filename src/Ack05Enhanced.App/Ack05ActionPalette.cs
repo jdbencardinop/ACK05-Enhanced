@@ -1,5 +1,8 @@
+using System.ComponentModel;
 using Ack05Enhanced.Core;
 using System.Drawing.Drawing2D;
+using PaletteEntry = Ack05Enhanced.Core.Ack05PaletteEntry;
+using Usage = Ack05Enhanced.Core.Ack05ActionUsage;
 
 namespace Ack05Enhanced.App;
 
@@ -9,38 +12,17 @@ namespace Ack05Enhanced.App;
 /// </summary>
 internal sealed class Ack05ActionPalette : UserControl
 {
-    internal enum Usage
-    {
-        Binding,
-        Tap,
-        Hold,
-        Combo,
-        Radial,
-    }
-
-    private static readonly string[] CategoryOrder =
-    [
-        "Common",
-        "Targets",
-        "Layers",
-        "Navigation",
-        "Normal Keys",
-        "Modifiers",
-        "Function Keys",
-        "Numpad",
-        "Media",
-        "Other Keys",
-    ];
+    private static readonly string[] CategoryOrder = [.. Ack05ActionCatalog.Categories];
 
     private readonly TextBox _search = new();
     private readonly ListBox _categories = new();
     private readonly BufferedFlowLayoutPanel _cards = new();
     private readonly Label _dragHint = new();
-    private readonly Dictionary<string, List<PaletteEntry>> _entries = new(StringComparer.Ordinal);
     private readonly HashSet<Ack05KeyboardKey> _selectedKeys = new();
     private readonly List<PaletteCard> _visibleCards = new();
     private Ack05ActionKind? _exclusiveKind;
     private bool _pulseOnly;
+    private bool _macLabels;
     private Usage _usage;
     private bool _loading;
 
@@ -111,7 +93,6 @@ internal sealed class Ack05ActionPalette : UserControl
         _dragHint.TextAlign = ContentAlignment.MiddleCenter;
         layout.Controls.Add(_dragHint, 1, 1);
 
-        BuildEntries();
         _loading = true;
         _categories.Items.AddRange(CategoryOrder);
         _categories.SelectedIndex = 0;
@@ -130,6 +111,15 @@ internal sealed class Ack05ActionPalette : UserControl
             .ToArray();
 
     internal bool HasExclusiveSelection => _exclusiveKind is not null;
+
+    internal void SetScope(Ack05Scope scope)
+    {
+        if (_macLabels != (scope == Ack05Scope.MacOS))
+        {
+            _macLabels = scope == Ack05Scope.MacOS;
+            RebuildCards();
+        }
+    }
 
     internal void LoadAction(Ack05Action action)
     {
@@ -167,7 +157,7 @@ internal sealed class Ack05ActionPalette : UserControl
             _selectedKeys.Add(key);
         }
 
-        var categoryChanged = SelectCategory(CategoryName(_selectedKeys.FirstOrDefault()));
+        var categoryChanged = SelectCategory(Ack05ActionCatalog.CategoryOf(_selectedKeys.FirstOrDefault()));
         if (categoryChanged && _search.TextLength == 0)
         {
             RebuildCards();
@@ -229,64 +219,6 @@ internal sealed class Ack05ActionPalette : UserControl
         };
     }
 
-    private void BuildEntries()
-    {
-        foreach (var category in CategoryOrder)
-        {
-            _entries[category] = [];
-        }
-
-        AddCommonExclusive(Ack05ActionKind.Disabled, "Disabled", "No output");
-        AddCommonExclusive(Ack05ActionKind.Transparent, "Transparent", "Fall through");
-        foreach (var key in new[]
-                 {
-                     Ack05KeyboardKey.Escape,
-                     Ack05KeyboardKey.Enter,
-                     Ack05KeyboardKey.Space,
-                     Ack05KeyboardKey.Backspace,
-                     Ack05KeyboardKey.Tab,
-                 })
-        {
-            _entries["Common"].Add(PaletteEntry.Keyboard(key, DisplayName(key), "Keyboard"));
-        }
-
-        AddCommonExclusive(Ack05ActionKind.MomentaryLayer, "MO", "Hold layer");
-        AddCommonExclusive(Ack05ActionKind.ToggleLayer, "Toggle", "Latch layer");
-        AddCommonExclusive(Ack05ActionKind.MouseWheel, "Mouse Wheel", "Pulse");
-        AddCommonExclusive(Ack05ActionKind.OpenTarget, "Open Target", "App, file, folder, or URL");
-
-        _entries["Targets"].Add(PaletteEntry.Exclusive(
-            Ack05ActionKind.OpenTarget,
-            "Open Target",
-            "App, file, folder, or URL"));
-
-        foreach (var key in Enum.GetValues<Ack05KeyboardKey>())
-        {
-            var category = CategoryName(key);
-            _entries[category].Add(PaletteEntry.Keyboard(key, DisplayName(key), "Keyboard"));
-        }
-
-        _entries["Layers"].Add(PaletteEntry.Exclusive(
-            Ack05ActionKind.MomentaryLayer,
-            "Momentary (MO)",
-            "Active while held"));
-        _entries["Layers"].Add(PaletteEntry.Exclusive(
-            Ack05ActionKind.ToggleLayer,
-            "Toggle (TG)",
-            "Press to latch"));
-        _entries["Layers"].Add(PaletteEntry.Exclusive(
-            Ack05ActionKind.TapToggleHoldLayer,
-            "Tap / Hold",
-            "Tap toggles, hold shifts"));
-        _entries["Layers"].Add(PaletteEntry.Exclusive(
-            Ack05ActionKind.Transparent,
-            "Transparent",
-            "Use lower layer"));
-    }
-
-    private void AddCommonExclusive(Ack05ActionKind kind, string title, string subtitle) =>
-        _entries["Common"].Add(PaletteEntry.Exclusive(kind, title, subtitle));
-
     private void RebuildCards()
     {
         _cards.SuspendLayout();
@@ -301,18 +233,14 @@ internal sealed class Ack05ActionPalette : UserControl
             _cards.Controls.Clear();
             var query = _search.Text.Trim();
             var entries = query.Length > 0
-                ? _entries.Values
-                    .SelectMany(value => value)
-                    .DistinctBy(entry => (entry.Key, entry.Kind))
-                    .Where(entry => entry.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                                    entry.Subtitle.Contains(query, StringComparison.OrdinalIgnoreCase))
-                : _entries.TryGetValue(_categories.SelectedItem as string ?? "Common", out var categoryEntries)
-                    ? categoryEntries
-                    : _entries["Common"];
+                ? Ack05ActionCatalog.Search(query, _macLabels)
+                : Ack05ActionCatalog.EntriesFor(_categories.SelectedItem as string ?? Ack05ActionCatalog.CommonCategory);
 
             foreach (var entry in entries)
             {
-                var card = new PaletteCard(entry)
+                var display = _macLabels && entry.Key is { } key
+                    ? entry with { Title = Ack05ActionFormatting.MacKeyDisplayName(key) } : entry;
+                var card = new PaletteCard(display)
                 {
                     Selected = IsSelected(entry),
                     Blocked = !Enabled || IsBlocked(entry),
@@ -378,49 +306,11 @@ internal sealed class Ack05ActionPalette : UserControl
     private bool IsSelected(PaletteEntry entry) =>
         entry.Key is { } key ? _selectedKeys.Contains(key) : _exclusiveKind == entry.Kind;
 
-    private bool IsBlocked(PaletteEntry entry)
-    {
-        if (_pulseOnly && entry.Kind is Ack05ActionKind.MomentaryLayer or
-            Ack05ActionKind.TapToggleHoldLayer)
-        {
-            return true;
-        }
+    private bool IsBlocked(PaletteEntry entry) =>
+        Ack05ActionCatalog.IsBlocked(entry.Kind, _usage, _pulseOnly);
 
-        return _usage switch
-        {
-            Usage.Tap => entry.Kind is Ack05ActionKind.Transparent or
-                Ack05ActionKind.MomentaryLayer or Ack05ActionKind.TapToggleHoldLayer,
-            Usage.Hold => entry.Kind is Ack05ActionKind.Transparent or
-                Ack05ActionKind.MouseWheel or Ack05ActionKind.ToggleLayer or
-                Ack05ActionKind.TapToggleHoldLayer or Ack05ActionKind.OpenTarget,
-            Usage.Combo => entry.Kind is Ack05ActionKind.Transparent or
-                Ack05ActionKind.TapToggleHoldLayer,
-            Usage.Radial => entry.Kind is Ack05ActionKind.Transparent or
-                Ack05ActionKind.MomentaryLayer or Ack05ActionKind.TapToggleHoldLayer,
-            _ => false,
-        };
-    }
-
-    private bool SelectBestCategory(Ack05Action action)
-    {
-        if (action.Kind is Ack05ActionKind.MomentaryLayer or
-            Ack05ActionKind.ToggleLayer or Ack05ActionKind.TapToggleHoldLayer)
-        {
-            return SelectCategory("Layers");
-        }
-
-        if (action.Kind == Ack05ActionKind.OpenTarget)
-        {
-            return SelectCategory("Targets");
-        }
-
-        if (action.Kind == Ack05ActionKind.KeyboardChord && action.Keys?.FirstOrDefault() is { } key)
-        {
-            return SelectCategory(CategoryName(key));
-        }
-
-        return SelectCategory("Common");
-    }
+    private bool SelectBestCategory(Ack05Action action) =>
+        SelectCategory(Ack05ActionCatalog.CategoryFor(action));
 
     private bool SelectCategory(string category)
     {
@@ -436,107 +326,6 @@ internal sealed class Ack05ActionPalette : UserControl
         _categories.TopIndex = 0;
         _loading = false;
         return true;
-    }
-
-    private static string CategoryName(Ack05KeyboardKey key)
-    {
-        if (key is Ack05KeyboardKey.LeftControl or Ack05KeyboardKey.RightControl or
-            Ack05KeyboardKey.LeftShift or Ack05KeyboardKey.RightShift or
-            Ack05KeyboardKey.LeftAlt or Ack05KeyboardKey.RightAlt or
-            Ack05KeyboardKey.LeftWindows or Ack05KeyboardKey.RightWindows)
-        {
-            return "Modifiers";
-        }
-
-        if (IsRange(key, Ack05KeyboardKey.F1, Ack05KeyboardKey.F24))
-        {
-            return "Function Keys";
-        }
-
-        if (IsRange(key, Ack05KeyboardKey.Numpad0, Ack05KeyboardKey.NumpadEnter) ||
-            key == Ack05KeyboardKey.NumLock)
-        {
-            return "Numpad";
-        }
-
-        if (IsRange(key, Ack05KeyboardKey.VolumeMute, Ack05KeyboardKey.MediaPlayPause))
-        {
-            return "Media";
-        }
-
-        if (key is Ack05KeyboardKey.Insert or Ack05KeyboardKey.Delete or
-            Ack05KeyboardKey.Home or Ack05KeyboardKey.End or
-            Ack05KeyboardKey.PageUp or Ack05KeyboardKey.PageDown or
-            Ack05KeyboardKey.ArrowUp or Ack05KeyboardKey.ArrowDown or
-            Ack05KeyboardKey.ArrowLeft or Ack05KeyboardKey.ArrowRight)
-        {
-            return "Navigation";
-        }
-
-        if (key is Ack05KeyboardKey.CapsLock or Ack05KeyboardKey.PrintScreen or
-            Ack05KeyboardKey.ScrollLock or Ack05KeyboardKey.Pause or Ack05KeyboardKey.Menu)
-        {
-            return "Other Keys";
-        }
-
-        return "Normal Keys";
-    }
-
-    private static bool IsRange(Ack05KeyboardKey key, Ack05KeyboardKey first, Ack05KeyboardKey last) =>
-        (int)key >= (int)first && (int)key <= (int)last;
-
-    private static string DisplayName(Ack05KeyboardKey key) => key switch
-    {
-        >= Ack05KeyboardKey.Digit0 and <= Ack05KeyboardKey.Digit9 =>
-            ((int)key - (int)Ack05KeyboardKey.Digit0).ToString(),
-        Ack05KeyboardKey.LeftControl => "Left Ctrl",
-        Ack05KeyboardKey.RightControl => "Right Ctrl",
-        Ack05KeyboardKey.LeftShift => "Left Shift",
-        Ack05KeyboardKey.RightShift => "Right Shift",
-        Ack05KeyboardKey.LeftAlt => "Left Alt",
-        Ack05KeyboardKey.RightAlt => "Right Alt",
-        Ack05KeyboardKey.LeftWindows => "Left Windows",
-        Ack05KeyboardKey.RightWindows => "Right Windows",
-        Ack05KeyboardKey.ArrowUp => "Up Arrow",
-        Ack05KeyboardKey.ArrowDown => "Down Arrow",
-        Ack05KeyboardKey.ArrowLeft => "Left Arrow",
-        Ack05KeyboardKey.ArrowRight => "Right Arrow",
-        Ack05KeyboardKey.PageUp => "Page Up",
-        Ack05KeyboardKey.PageDown => "Page Down",
-        Ack05KeyboardKey.PrintScreen => "Print Screen",
-        Ack05KeyboardKey.ScrollLock => "Scroll Lock",
-        Ack05KeyboardKey.NumLock => "Num Lock",
-        Ack05KeyboardKey.NumpadAdd => "Numpad +",
-        Ack05KeyboardKey.NumpadSubtract => "Numpad -",
-        Ack05KeyboardKey.NumpadMultiply => "Numpad *",
-        Ack05KeyboardKey.NumpadDivide => "Numpad /",
-        Ack05KeyboardKey.NumpadDecimal => "Numpad .",
-        Ack05KeyboardKey.NumpadEnter => "Numpad Enter",
-        Ack05KeyboardKey.VolumeMute => "Mute",
-        Ack05KeyboardKey.VolumeDown => "Volume Down",
-        Ack05KeyboardKey.VolumeUp => "Volume Up",
-        Ack05KeyboardKey.MediaNext => "Next Track",
-        Ack05KeyboardKey.MediaPrevious => "Previous Track",
-        Ack05KeyboardKey.MediaStop => "Stop Media",
-        Ack05KeyboardKey.MediaPlayPause => "Play / Pause",
-        _ => key.ToString(),
-    };
-
-    private sealed record PaletteEntry(
-        Ack05KeyboardKey? Key,
-        Ack05ActionKind? Kind,
-        string Title,
-        string Subtitle)
-    {
-        internal static PaletteEntry Keyboard(
-            Ack05KeyboardKey key,
-            string title,
-            string subtitle) => new(key, null, title, subtitle);
-
-        internal static PaletteEntry Exclusive(
-            Ack05ActionKind kind,
-            string title,
-            string subtitle) => new(null, kind, title, subtitle);
     }
 
     private sealed class PaletteCard : Button
@@ -568,6 +357,7 @@ internal sealed class Ack05ActionPalette : UserControl
         internal event EventHandler? DragStarted;
         internal PaletteEntry Entry { get; }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool Selected
         {
             get => _selected;
@@ -583,6 +373,7 @@ internal sealed class Ack05ActionPalette : UserControl
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal bool Blocked
         {
             get => _blocked;

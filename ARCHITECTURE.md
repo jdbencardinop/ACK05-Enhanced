@@ -5,7 +5,7 @@
 ```text
 ACK05 USB / receiver
         |
-Windows HID transport + documented raw-mode opt-in
+Windows or macOS HID transport + documented raw-mode opt-in
         |
 raw report decoder + transition tracker
         |
@@ -23,25 +23,43 @@ profile-aware keymap layer router
         |
 logical action engine
         |
-Windows output boundary
-  - SendInput + pressed-key safety registry
-  - shell-delegated Open Target launcher
+OS-neutral synthetic output registry (Core)
         |
-GUI / Probe CLI
+Windows output boundary            macOS output boundary
+  - SendInput                        - CGEvent keys/modifiers/scroll
+  - shell-delegated Open Target      - NSEvent media keys
+                                     - /usr/bin/open Open Target
+        |                                  |
+GUI / Probe CLI                     AppKit editor + ack05 CLI (macOS)
 ```
 
 The input service can still instantiate the legacy two-layer router for probe
 and regression tests. Configured GUI/CLI runs use pass-through physical events
-and resolve schema v4 layers, Combo definitions, Tap & Hold definitions, and leaf
+and resolve schema v5 layers, Combo definitions, Tap & Hold definitions, and leaf
 actions after the foreground profile is selected.
 
 ## Module responsibilities
 
 ### `Ack05Enhanced.Core`
 
-Contains no Windows APIs. It owns report decoding, physical transition tracking,
-reconnect-session reset events, schema v4 configuration and validation, v1-v3-to-v4
-migration, profile selection, `Ack05KeymapLayerRouter`, and logical actions.
+Contains no native dependencies. It owns report decoding, physical transition tracking,
+reconnect-session reset events, schema v5 configuration and validation, v1-v4 migration,
+profile selection, `Ack05KeymapLayerRouter`, logical actions, and the
+Output ON runtime.
+
+`Ack05LiveRuntime` and its internal `ConfiguredAck05InputSink` select the profile,
+then compose the keymap layer router, action engine, and `Ack05SyntheticOutput`
+pressed-key registry. Hosts inject four adapters: `IAck05ReportSourceFactory`,
+`IAck05InputInjector`, `IForegroundProcessProvider`, and an optional
+`IAck05TargetLauncher` (null disables Open Target and raises a notification).
+
+Configuration/profile/disconnect/shutdown changes run panic release before state
+replacement. A held synthetic key therefore receives key-up even if layer or
+profile semantics change while it is down.
+
+`Ack05LiveRuntime` also publishes immutable radial overlay state to the host. The
+state contains labels, action kinds, placement mode, and selected index only;
+hosts do not own the menu-selection state machine.
 
 `Ack05KeymapLayerRouter` owns active momentary/toggled layers for one profile.
 It resolves higher numbered active layers first, skips Transparent, captures the
@@ -61,23 +79,37 @@ leaf action only when the activation input is released.
 ### `Ack05Enhanced.Windows`
 
 Owns HID enumeration/opening, the documented ACK05 raw-mode command, reconnecting
-report source, foreground process lookup, SendInput mapping, and
-`Ack05LiveRuntime`. `ConfiguredAck05InputSink` selects the profile, then composes
-the keymap layer router, action engine, and Windows output registry.
+report source, foreground process lookup, SendInput mapping, and the shell Open
+Target launcher. `WindowsAck05Runtime.Create()` wires them into `Ack05LiveRuntime`.
 
-Configuration/profile/disconnect/shutdown changes run panic release before state
-replacement. A held synthetic key therefore receives key-up even if layer or
-profile semantics change while it is down.
+### `Ack05Enhanced.MacOS`
 
-`Ack05LiveRuntime` also publishes immutable radial overlay state to the App. The
-state contains labels, action kinds, placement mode, and selected index only; the
-Windows layer does not own the menu-selection state machine.
+Owns the macOS adapters through direct P/Invoke, with no third-party packages:
+
+- `MacHidAck05ReportSource` opens the vendor collection with `IOHIDDevice` on a
+  dedicated `CFRunLoop` thread. That thread owns every native resource and
+  releases it after unregistering callbacks. Reports enter an unbounded channel
+  so a release report is never dropped; device removal completes the channel and
+  the shared input service reconnects.
+- `CGEventInputInjector` maps keys to Carbon virtual key codes, posts modifiers as
+  `flagsChanged` events with consistent left/right flag bits, posts media keys as
+  `NSSystemDefined` auxiliary-button events, and posts line scroll events.
+- `MacForegroundProcessProvider` reads the owner of the frontmost normal window
+  through `CGWindowListCopyWindowInfo` and `proc_pidpath`.
+- `OpenCommandTargetLauncher` runs `/usr/bin/open` with an argument list and no
+  shell.
+- `MacAck05Runtime.Create()` wires them into `Ack05LiveRuntime`.
+
+### `Ack05Enhanced.MacCli`
+
+Builds the `ack05` command. It mirrors the Probe's opt-in model and adds
+`permissions` and `doctor` (creates, but never posts, each synthetic event type).
 
 ### `Ack05Enhanced.Probe`
 
 Provides read-only enumeration/monitoring by default. Commands that send the
 documented raw-mode command or Windows input require explicit flags. Configured
-CLI run uses the same schema v4 router/action pipeline as the GUI. GUI target
+CLI run uses the same schema v5 router/action pipeline as the GUI. GUI target
 launch is enabled only inside Output ON. CLI target launch is separately opt-in.
 
 ### `Ack05Enhanced.App`
@@ -89,7 +121,7 @@ while any action targets it. The UI does not parse HID or call SendInput directl
 
 The Instrument Workbench shell keeps the physical map visible beside a
 selected-key inspector and a shared action dock. Valid card clicks, parameter
-changes, and physical-key drops replace the in-memory schema-v4 binding
+changes, and physical-key drops replace the in-memory schema-v5 binding
 immediately. Each committed replacement enters a session history before Live is
 hot-swapped. Save updates the comparison baseline without clearing Undo/Redo;
 Revert to Saved is itself undoable. A debounced application-layer recovery store
@@ -123,20 +155,54 @@ changes. Text, selection, capability, and motion state are invalidated only when
 their value actually changes; category/search changes remain the boundary that
 rebuilds Action Palette cards.
 
+### `Ack05Enhanced.Mac`
+
+The native macOS keymap editor and menu bar app, written against the .NET macOS
+AppKit bindings (`net11.0-macos`). It binds the shared `Ack05EditorDocument`,
+editing helpers, action catalog, and label formatting from Core, and drives
+Output ON through `MacAck05Runtime`, so it never parses HID or posts events
+itself. Layout is frame-based custom drawing that mirrors the Instrument
+Workbench: header, profile/layer context bar, hardware-shaped map, inspector,
+action palette, and status bar, with light and dark appearances.
+
+- `EditorWindow` owns document commands (open, save, revert, undo/redo), binding
+  replacement, profile and layer commands, and the debounced recovery draft.
+- `LiveController` owns the single runtime, the first-use confirmation, the
+  Input Monitoring and Accessibility requests, and main-thread marshaling of
+  runtime events. Configuration changes are applied to a running runtime only
+  after validation, as on Windows.
+- `AppDelegate` owns the main menu, the menu bar status item, launch recovery,
+  and quit. Quit persists the recovery draft and disposes the runtime, which
+  releases every held key, before the process exits.
+- `--snapshot <png>` renders the editor offscreen for documentation and CI. It
+  never starts the runtime, opens the device, or posts events.
+
+Tap & Hold, Combos, and Radial Menus are shown read-only with their definition
+counts; their definitions are preserved on save and still run under Output ON.
+The project requires the .NET 11 macOS workload and is built by path, not
+through `Ack05Enhanced.sln`.
+
 ### `Ack05Enhanced.SelfTest`
 
 Runs deterministic tests without hardware or a separate test framework. Coverage
 includes legacy routing, schema migration, multilayer precedence, Transparent,
 MO/TG behavior, Tap & Hold, Combo match/fallback/trigger/reset behavior, captured-
 layer key-up, Radial Menu validation/lifecycle/reset behavior, live timer
-confirmation, reconfiguration, and panic release.
+confirmation, reconfiguration, and panic release. macOS key mapping, modifier
+flags, media-key encoding, the raw-mode buffer, and the Open Target launcher are
+tested on every OS; native binding creation runs only on macOS.
 
 ## Configuration boundary
 
-- Schema v4 accepts 2-8 contiguous layers per profile and has no global reserved
+- Schema v5 accepts 2-8 contiguous layers per profile and has no global reserved
   layer key.
-- Schema v1-v3 load through `Ack05ConfigurationMigrator`; serialization always
-  validates and writes v4.
+- Schema v1-v4 load into v5. Serialization validates and writes the entire
+  document, including overrides for inactive platforms.
+- `Ack05ProfileSelector` indexes the host's effective names. The router and
+  action engine resolve whole bindings for the host when constructing their
+  lookup tables, before handling input. The editor scope never enters the
+  live runtime. Portable shortcuts become ordinary chords, using the existing
+  reverse-release and reset paths.
 - Unknown extension data is preserved where the model retains the corresponding
   object.
 - File location and atomic `.bak` persistence remain application concerns.
@@ -159,12 +225,19 @@ transport interface remains replaceable without changing layer semantics.
 ## Output boundary
 
 Core emits logical keyboard, wheel, and Open Target events only. The action engine
-reference-counts shared modifiers. The Windows adapter independently records injected pressed keys
+reference-counts shared modifiers. `Ack05SyntheticOutput` independently records injected pressed keys
 and releases them in reverse order on normal Up, reset, failure, or dispose. This
-two-level ownership is intentional safety redundancy.
+two-level ownership is intentional safety redundancy. Platform injectors only
+translate one key or wheel event at a time.
 
 Core also emits an OS-independent Open Target event containing one validated
 target string. The Windows adapter expands environment variables and invokes the
-shell `open` verb. Failures become non-fatal runtime notifications and do not
+shell `open` verb only for fully qualified Windows paths and HTTP/HTTPS URLs.
+It rejects POSIX paths rather than resolving them on the current drive.
+The macOS adapter expands `%NAME%` variables the same way,
+passes only `http`/`https` URLs or existing absolute POSIX paths to `/usr/bin/open`,
+and rejects Windows paths from shared configurations at launch time. Failures become non-fatal runtime notifications and do not
 alter connection state or the pressed-key registry. Reset never repeats or closes
-an already launched target.
+an already launched target. Configuration validation checks Open Target syntax
+only and never reads the local environment, so a portable file validates the same
+way on every OS; each adapter applies its own absolute-path rule after expansion.

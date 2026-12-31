@@ -34,20 +34,43 @@ var tests = new (string Name, Action Run)[]
     ("default configuration round trip", DefaultConfigurationRoundTrip),
     ("action configuration round trip", ActionConfigurationRoundTrip),
     ("Open Target configuration and output", OpenTargetConfigurationAndOutput),
+    ("Windows portable Open Target (Windows only)", WindowsPortableOpenTarget),
     ("unknown configuration fields round trip", UnknownConfigurationFieldsRoundTrip),
     ("future configuration schema rejection", FutureConfigurationSchemaRejection),
     ("invalid configuration rejection", InvalidConfigurationRejection),
     ("layer action validation", LayerActionValidation),
     ("action engine chord lifecycle", ActionEngineChordLifecycle),
     ("action engine pulse and reset", ActionEnginePulseAndReset),
-    ("SendInput safety registry", SendInputSafetyRegistry),
-    ("SendInput best-effort panic release", SendInputBestEffortPanicRelease),
+    ("synthetic output safety registry", SendInputSafetyRegistry),
+    ("synthetic output best-effort panic release", SendInputBestEffortPanicRelease),
     ("application profile selection", ApplicationProfileSelection),
+    ("portable actions and captured releases", PortableProfileTests.Actions),
+    ("platform override routing and validation", PortableProfileTests.Routing),
+    ("platform-specific application matches", PortableProfileTests.Matches),
+    ("portable editor scope, recovery and reset", PortableProfileTests.Editing),
+    ("legacy v4 profile migration", PortableProfileTests.Migration),
+    ("portable Open Target validation", PortableProfileTests.OpenTargets),
     ("live runtime lifecycle", () => LiveRuntimeLifecycle().GetAwaiter().GetResult()),
     ("live runtime configuration update", () => LiveRuntimeConfigurationUpdate().GetAwaiter().GetResult()),
+    ("live runtime keeps layers on unchanged configuration", () => LiveRuntimeUnchangedConfigurationKeepsLayers().GetAwaiter().GetResult()),
     ("live runtime keymap layers", () => LiveRuntimeKeymapLayers().GetAwaiter().GetResult()),
     ("live runtime Tap & Hold timer", () => LiveRuntimeTapHoldTimer().GetAwaiter().GetResult()),
     ("live runtime Combo timer", () => LiveRuntimeComboTimer().GetAwaiter().GetResult()),
+    ("shared action catalog", SharedEditorTests.ActionCatalog),
+    ("shared configuration editing", SharedEditorTests.ConfigurationEditing),
+    ("shared action formatting", SharedEditorTests.ActionFormatting),
+    ("shared config and recovery stores", SharedEditorTests.FileStores),
+    ("shared compact action labels", SharedEditorTests.CompactActionLabels),
+    ("shared profile and layer editing", SharedEditorTests.ProfileAndLayerEditing),
+    ("shared editor document", SharedEditorTests.EditorDocument),
+    ("macOS key map coverage", MacOSTests.KeyMapCoverage),
+    ("macOS modifier flags", MacOSTests.ModifierFlags),
+    ("macOS media key encoding", MacOSTests.MediaKeyEncoding),
+    ("macOS raw mode command", MacOSTests.RawModeCommand),
+    ("macOS Open Target launcher", MacOSTests.OpenTargetLauncher),
+    ("macOS unsupported key detection", MacOSTests.UnsupportedKeyDetection),
+    ("macOS reverse key lookup", MacOSTests.ReverseKeyLookup),
+    ("macOS native bindings (macOS only)", MacOSTests.NativeBindings),
 };
 
 var failed = 0;
@@ -647,11 +670,11 @@ static void DefaultConfigurationRoundTrip()
     var json = Ack05ConfigurationJson.Serialize(original);
     var restored = Ack05ConfigurationJson.Deserialize(json);
 
-    Assert(restored.SchemaVersion == 4, "schemaVersion should round trip");
+    Assert(restored.SchemaVersion == 5, "schemaVersion should round trip");
     Assert(restored.DefaultProfileId == "default", "default profile should round trip");
     Assert(
         restored.LayerSwitch is null,
-        "schema v4 should not reserve a global layer control");
+        "schema v5 should not reserve a global layer control");
     Assert(restored.Profiles.Length == 1, "default configuration should have one profile");
     Assert(restored.Profiles[0].Layers.Length == 4, "default profile should have four layers");
     Assert(
@@ -739,6 +762,29 @@ static void ActionConfigurationRoundTrip()
         "per-key layer target and threshold should round trip");
 }
 
+static void WindowsPortableOpenTarget()
+{
+    if (!OperatingSystem.IsWindows())
+    {
+        return;
+    }
+
+    const string macTarget = "/Applications/Example.app";
+    Assert(Ack05ConfigurationValidator.IsSupportedOpenTarget(macTarget),
+        "the editor must accept an absolute macOS path on Windows");
+    AssertThrows<ArgumentException>(() => ShellAck05TargetLauncher.CreateStartInfo(macTarget),
+        "Windows must not resolve a macOS path against the current drive");
+    AssertThrows<ArgumentException>(() => ShellAck05TargetLauncher.CreateStartInfo("relative.txt"),
+        "Windows must not open a relative path");
+
+    foreach (var target in new[] { @"C:\Example\File.txt", @"\\server\share\File.txt", "https://example.com" })
+    {
+        var info = ShellAck05TargetLauncher.CreateStartInfo(target);
+        Assert(info.UseShellExecute && info.Verb == "open" && info.FileName == target,
+            "Windows paths and web URLs should retain shell open behavior");
+    }
+}
+
 static void OpenTargetConfigurationAndOutput()
 {
     const string target = @"C:\Tools\Example\Example.exe";
@@ -774,10 +820,10 @@ static void OpenTargetConfigurationAndOutput()
     var restored = Ack05ConfigurationJson.Deserialize(json);
     var action = restored.Profiles[0].Layers[0].Bindings[0].Action;
     Assert(
-        restored.SchemaVersion == 4 &&
+        restored.SchemaVersion == 5 &&
         action.Kind == Ack05ActionKind.OpenTarget &&
         action.Target == target,
-        "Open Target should round trip in schema v4");
+        "Open Target should round trip in schema v5");
 
     var engine = new Ack05ActionEngine(restored.Profiles[0]);
     AssertSequence(
@@ -788,7 +834,7 @@ static void OpenTargetConfigurationAndOutput()
 
     var injector = new RecordingWindowsInputInjector();
     var launcher = new RecordingTargetLauncher();
-    using var output = new SendInputAck05Output(injector, launcher);
+    using var output = new Ack05SyntheticOutput(injector, launcher);
     output.Apply(Ack05OutputEvent.OpenTarget(target));
     Assert(launcher.Targets.SequenceEqual([target]),
         "Windows output should delegate Open Target once");
@@ -895,7 +941,7 @@ static void UnknownConfigurationFieldsRoundTrip()
     Assert(root.GetProperty("futureRoot").GetProperty("enabled").GetBoolean(),
         "unknown root field should survive round trip");
     Assert(
-        restored.SchemaVersion == 4 &&
+        restored.SchemaVersion == 5 &&
         restored.LayerSwitch is null &&
         restored.Profiles[0].Layers[0].Bindings.Single(binding => binding.Control == Ack05Control.K1)
             .Action.Kind == Ack05ActionKind.MomentaryLayer,
@@ -909,7 +955,7 @@ static void UnknownConfigurationFieldsRoundTrip()
 static void FutureConfigurationSchemaRejection()
 {
     var json = Ack05ConfigurationJson.Serialize(Ack05Configuration.CreateDefault())
-        .Replace("\"schemaVersion\": 4", "\"schemaVersion\": 99", StringComparison.Ordinal);
+        .Replace("\"schemaVersion\": 5", "\"schemaVersion\": 99", StringComparison.Ordinal);
 
     AssertThrows<Ack05ConfigurationException>(
         () => Ack05ConfigurationJson.Deserialize(json),
@@ -958,7 +1004,7 @@ static void InvalidConfigurationRejection()
 
     var errors = Ack05ConfigurationValidator.Validate(configuration);
     Assert(!errors.Any(error => error.Contains("K1 is reserved", StringComparison.Ordinal)),
-        "schema v4 should allow K1 bindings");
+        "schema v5 should allow K1 bindings");
     Assert(errors.Any(error => error.Contains("duplicate binding", StringComparison.Ordinal)),
         "duplicate control binding should be rejected");
     AssertThrows<Ack05ConfigurationException>(
@@ -1062,7 +1108,7 @@ static void ActionEnginePulseAndReset()
 static void SendInputSafetyRegistry()
 {
     var injector = new RecordingWindowsInputInjector();
-    using var output = new SendInputAck05Output(injector);
+    using var output = new Ack05SyntheticOutput(injector);
 
     output.Apply(Ack05OutputEvent.KeyDown(Ack05KeyboardKey.LeftControl));
     output.Apply(Ack05OutputEvent.KeyDown(Ack05KeyboardKey.A));
@@ -1084,7 +1130,7 @@ static void SendInputSafetyRegistry()
 static void SendInputBestEffortPanicRelease()
 {
     var injector = new RecordingWindowsInputInjector();
-    using var output = new SendInputAck05Output(injector);
+    using var output = new Ack05SyntheticOutput(injector);
     output.Apply(Ack05OutputEvent.KeyDown(Ack05KeyboardKey.LeftControl));
     output.Apply(Ack05OutputEvent.KeyDown(Ack05KeyboardKey.A));
 
@@ -1194,6 +1240,47 @@ static async Task LiveRuntimeConfigurationUpdate()
     await runtime.StopAsync();
 }
 
+static async Task LiveRuntimeUnchangedConfigurationKeepsLayers()
+{
+    var source = new ChannelReportSource();
+    var injector = new RecordingWindowsInputInjector();
+    await using var runtime = new Ack05LiveRuntime(
+        new ScriptedReportSourceFactory(source),
+        injector,
+        new FixedForegroundProcessProvider());
+    var configuration = ToggleLiveConfiguration(Ack05KeyboardKey.A, Ack05KeyboardKey.B);
+    byte[] k1 = [0x02, 0xF0, 0x01, 0, 0, 0, 0, 0];
+    byte[] k2 = [0x02, 0xF0, 0x02, 0, 0, 0, 0, 0];
+    byte[] none = [0x02, 0xF0, 0x00, 0, 0, 0, 0, 0];
+
+    await runtime.StartAsync(configuration);
+    foreach (var report in new[] { k1, none, k2, none })
+    {
+        source.Write(report);
+    }
+
+    await WaitForEventsAsync(injector, 2);
+
+    // Saving re-applies the same object; reopening the saved file yields an equal copy.
+    var reopened = Ack05ConfigurationJson.Deserialize(Ack05ConfigurationJson.Serialize(configuration));
+    Assert(
+        !runtime.UpdateConfiguration(configuration) && !runtime.UpdateConfiguration(reopened),
+        "an unchanged configuration should not reload active output");
+    source.Write(k2);
+    source.Write(none);
+    await WaitForEventsAsync(injector, 4);
+
+    Assert(
+        runtime.UpdateConfiguration(ToggleLiveConfiguration(Ack05KeyboardKey.C, Ack05KeyboardKey.C)),
+        "an edited configuration should reload active output");
+    source.Write(k2);
+    source.Write(none);
+    await WaitForEventsAsync(injector, 6);
+
+    AssertSequence(injector.Events, "down B", "up B", "down B", "up B", "down C", "up C");
+    await runtime.StopAsync();
+}
+
 static async Task LiveRuntimeKeymapLayers()
 {
     var source = new ScriptedReportSource(
@@ -1266,24 +1353,24 @@ static void TapHoldConfigurationRoundTrip()
     var profile = restored.Profiles.Single();
     var definition = profile.TapHolds.Single();
 
-    Assert(restored.SchemaVersion == 4, "Tap & Hold should serialize as schema v4");
+    Assert(restored.SchemaVersion == 5, "Tap & Hold should serialize as schema v5");
     Assert(definition.Id == "th0" && definition.OnTap.Keys!.Single() == Ack05KeyboardKey.B,
         "Tap & Hold definition should survive round trip");
     Assert(profile.Layers[0].Bindings.Single(binding => binding.Control == Ack05Control.K2)
         .Action.TapHoldId == "th0", "Tap & Hold reference should survive round trip");
 
-    var schema3Json = json.Replace("\"schemaVersion\": 4", "\"schemaVersion\": 3");
+    var schema3Json = json.Replace("\"schemaVersion\": 5", "\"schemaVersion\": 3");
     var migratedV3 = Ack05ConfigurationJson.Deserialize(schema3Json);
     Assert(
-        migratedV3.SchemaVersion == 4 && migratedV3.Profiles.Single().TapHolds.Length == 1,
-        "schema v3 should load into schema v4 without changing Tap & Hold definitions");
+        migratedV3.SchemaVersion == 5 && migratedV3.Profiles.Single().TapHolds.Length == 1,
+        "schema v3 should load into schema v5 without changing Tap & Hold definitions");
 
     var legacy = Ack05Configuration.CreateDefault();
     var legacyJson = Ack05ConfigurationJson.Serialize(legacy)
-        .Replace("\"schemaVersion\": 4", "\"schemaVersion\": 2");
+        .Replace("\"schemaVersion\": 5", "\"schemaVersion\": 2");
     var migrated = Ack05ConfigurationJson.Deserialize(legacyJson);
-    Assert(migrated.SchemaVersion == 4 && migrated.Profiles.All(item => item.TapHolds.Length == 0),
-        "schema v2 should load into schema v4 without changing legacy bindings");
+    Assert(migrated.SchemaVersion == 5 && migrated.Profiles.All(item => item.TapHolds.Length == 0),
+        "schema v2 should load into schema v5 without changing legacy bindings");
 }
 
 static void TapHoldValidation()
@@ -1825,6 +1912,41 @@ static Ack05Configuration KeymapLiveConfiguration() =>
         ],
     };
 
+static Ack05Configuration ToggleLiveConfiguration(Ack05KeyboardKey layer0, Ack05KeyboardKey layer1) =>
+    new()
+    {
+        DefaultProfileId = "default",
+        Profiles =
+        [
+            new Ack05Profile
+            {
+                Id = "default",
+                Name = "Default",
+                Layers =
+                [
+                    new Ack05Layer
+                    {
+                        Index = 0,
+                        Bindings =
+                        [
+                            new Ack05Binding { Control = Ack05Control.K1, Action = Ack05Action.ToggleLayer(1) },
+                            new Ack05Binding { Control = Ack05Control.K2, Action = Ack05Action.KeyboardChord(layer0) },
+                        ],
+                    },
+                    new Ack05Layer
+                    {
+                        Index = 1,
+                        Bindings =
+                        [
+                            new Ack05Binding { Control = Ack05Control.K1, Action = Ack05Action.Transparent() },
+                            new Ack05Binding { Control = Ack05Control.K2, Action = Ack05Action.KeyboardChord(layer1) },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+
 static async Task WaitForEventsAsync(RecordingWindowsInputInjector injector, int count)
 {
     var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(2);
@@ -2080,7 +2202,7 @@ sealed class RecordingInputSink : IAck05InputSink
     }
 }
 
-sealed class RecordingWindowsInputInjector : IAck05WindowsInputInjector
+sealed class RecordingWindowsInputInjector : IAck05InputInjector
 {
     internal List<string> Events { get; } = new();
 

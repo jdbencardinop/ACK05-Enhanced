@@ -7,7 +7,7 @@ internal sealed class ConsoleConfiguredAck05InputSink : IAck05InputSink, IDispos
 {
     private Ack05ActionEngine _engine;
     private Ack05KeymapLayerRouter _layerRouter;
-    private readonly SendInputAck05Output _output;
+    private readonly Ack05SyntheticOutput _output;
     private readonly Ack05ProfileSelector _profileSelector;
     private readonly IForegroundProcessProvider _foregroundProcessProvider;
     private readonly object _sync = new();
@@ -24,7 +24,7 @@ internal sealed class ConsoleConfiguredAck05InputSink : IAck05InputSink, IDispos
         var profile = _profileSelector.Select(processName: null);
         _engine = new Ack05ActionEngine(profile);
         _layerRouter = new Ack05KeymapLayerRouter(profile);
-        _output = new SendInputAck05Output(
+        _output = new Ack05SyntheticOutput(
             new User32WindowsInputInjector(),
             allowTargetLaunch ? new ShellAck05TargetLauncher() : null);
         _output.TargetLaunchFailed += message => Console.Error.WriteLine($"TARGET: {message}");

@@ -26,6 +26,16 @@ public static class Ack05ConfigurationJson
             {
                 configuration = Ack05ConfigurationMigrator.MigrateV3(configuration);
             }
+            else if (configuration?.SchemaVersion == 4)
+            {
+                configuration = new Ack05Configuration
+                {
+                    DefaultProfileId = configuration.DefaultProfileId,
+                    LayerSwitch = configuration.LayerSwitch,
+                    Profiles = configuration.Profiles,
+                    ExtensionData = configuration.ExtensionData,
+                };
+            }
 
             Ack05ConfigurationValidator.ValidateOrThrow(configuration);
             return configuration!;
@@ -55,6 +65,7 @@ public static class Ack05ConfigurationJson
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = true,
+            AllowDuplicateProperties = false,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
         };

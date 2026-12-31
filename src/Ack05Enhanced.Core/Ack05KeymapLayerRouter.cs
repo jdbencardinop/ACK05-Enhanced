@@ -21,14 +21,14 @@ public sealed class Ack05KeymapLayerRouter
     private PendingRadialMenu? _pendingRadialMenu;
     private ActiveRadialMenu? _activeRadialMenu;
 
-    public Ack05KeymapLayerRouter(Ack05Profile profile, Func<DateTimeOffset>? now = null)
+    public Ack05KeymapLayerRouter(Ack05Profile profile, Func<DateTimeOffset>? now = null, Ack05Scope? platform = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         _bindings = profile.Layers
             .SelectMany(layer => layer.Bindings.Select(binding =>
                 new KeyValuePair<(int, Ack05Control), Ack05Action>(
                     (layer.Index, binding.Control),
-                    binding.Action)))
+                    binding.Resolve(platform ?? Ack05Platform.Host))))
             .ToDictionary();
         _layerCount = profile.Layers.Length;
         _tapHolds = profile.TapHolds.ToDictionary(

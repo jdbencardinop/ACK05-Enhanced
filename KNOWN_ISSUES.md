@@ -38,3 +38,29 @@ compact-header verification. The current selector measures all five workspaces,
 and default-size Release UI plus active-monitor edge clamping passed. A renewed
 compact-width 125/150/200% pass with the fifth workspace and multi-monitor radial
 placement remains open before release.
+
+## macOS preview limitations
+
+Status: open; hardware verification pending
+
+- ACK05 input and every synthetic output path are untested on real hardware.
+- The macOS editor edits the Keymap and Profiles only. Tap & Hold, Combos, and
+  Radial Menus are shown read-only with their counts; existing definitions are
+  saved unchanged and still run under Output ON. Edit them on Windows or in JSON.
+- Radial Menus have no on-screen overlay on macOS yet; navigation and leaf
+  output still run, and the editor status bar names the highlighted segment.
+- Local builds are ad-hoc signed. macOS may treat each rebuild as a new app and
+  ask for Input Monitoring and Accessibility again; remove the stale entry in
+  System Settings if a toggle appears on but output does not start.
+- Whether Input Monitoring takes effect without relaunching the app is
+  unverified.
+- macOS has no key codes for F21-F24 and no system Stop media key. These keys are
+  skipped; `validate-config` and `run` list them.
+- Letter keys use ANSI key positions. Non-QWERTY layouts such as AZERTY or QWERTZ
+  may produce a different letter than the configured one.
+- Synthetic Caps Lock may not toggle the Caps Lock state.
+- Wheel direction and its interaction with natural scrolling are unverified.
+- The bundled receiver and direct Bluetooth are unverified on macOS.
+- Permissions belong to the launching app, so running `ack05` from a different
+  terminal requires granting that terminal too.
+

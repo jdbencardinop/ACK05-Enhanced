@@ -4,13 +4,25 @@ This roadmap separates preview-release work from later product expansion. `TODO.
 remains the detailed implementation checklist; this file records sequencing and
 scope boundaries.
 
+## Independent v2 development
+
+1. .NET 11 and portable JSON profiles in both native editors.
+2. Separate Bluetooth LE transport work. Direct Bluetooth did not work in a
+   Windows user trial. Do not assume USB vendor HID is available over BLE.
+   Verify the hardware revision, connection behavior and dial click separately
+   on each OS. No automatic driver, pairing or firmware changes.
+3. Complete the macOS advanced editors and radial overlay. Verify USB cable,
+   receiver and Bluetooth independently before advertising transport support.
+4. After stabilization, publish self-contained builds with checksums, a
+   runtime patch/rebuild policy, signing and macOS notarization.
+
 ## Preview release
 
 The first distributable preview proves the current ACK05 editor and runtime without
 expanding the device or action model.
 
-- Choose a release version for the public MIT-licensed
-  `46slv/ACK05-Enhanced` repository.
+- Choose a release version for `jdbencardinop/ACK05-Enhanced`, retaining
+  upstream history and MIT attribution.
 - Review the shareable example profile and remove private process names or paths.
 - Re-run the Windows workflow for the eventual release commit. The initial
   public main push passed its clean build and 40/40 self-tests on 2026-07-21.

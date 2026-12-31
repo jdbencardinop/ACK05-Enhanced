@@ -1,8 +1,18 @@
 # ACK05 Enhanced
 
-[![Windows build](https://github.com/46slv/ACK05-Enhanced/actions/workflows/windows-build.yml/badge.svg)](https://github.com/46slv/ACK05-Enhanced/actions/workflows/windows-build.yml)
+[![Windows build](https://github.com/jdbencardinop/ACK05-Enhanced/actions/workflows/windows-build.yml/badge.svg)](https://github.com/jdbencardinop/ACK05-Enhanced/actions/workflows/windows-build.yml)
+[![macOS build](https://github.com/jdbencardinop/ACK05-Enhanced/actions/workflows/macos-build.yml/badge.svg)](https://github.com/jdbencardinop/ACK05-Enhanced/actions/workflows/macos-build.yml)
 
-The current schema-v4 preview includes reusable Radial Menus: hold an assignable
+This independently maintained Windows and macOS derivative of
+[46slv/ACK05-Enhanced](https://github.com/46slv/ACK05-Enhanced) retains the
+original [MIT license](LICENSE). The v2 preview uses .NET 11 and native desktop editors.
+
+Start with [portable-controls.json](examples/portable-controls.json). Choose
+**Shared** for both computers or **Windows** / **macOS** for a single key's
+exception. **Use shared** removes the exception. See [portable profiles](USER_GUIDE.md#profiles-and-files).
+Saving writes schema v5; use Save As to keep a copy for older editors.
+
+The Windows editor includes reusable Radial Menus: hold an assignable
 input to open a focusless wheel near the pointer, navigate with two inputs (such
 as Roller CW/CCW), and release to run one safe action. The wheel uses external
 labels, a compact center, and active-monitor edge clamping.
@@ -39,7 +49,7 @@ K2-K10と同様に自由に編集できます。
 ## 対応環境
 
 - Windows 10 / 11 x64
-- .NET 8 Desktop Runtime（ビルドには.NET 8 SDK）
+- .NET 11 Desktop Runtime（ビルドには.NET 11 SDK）
 - 確認済みデバイス: XPPen ACK05 `VID 28BD / PID 0202`
 
 Windowsから `FF0A:0001` vendor collectionを取得できる接続では、K1-K10、
@@ -51,7 +61,7 @@ vendor collectionを再現できていません。そのため現段階ではexp
 ## ビルドと起動
 
 ```powershell
-git clone https://github.com/46slv/ACK05-Enhanced.git
+git clone https://github.com/jdbencardinop/ACK05-Enhanced.git
 cd ACK05-Enhanced
 dotnet build .\Ack05Enhanced.sln -c Release
 dotnet run --project .\tests\Ack05Enhanced.SelfTest -c Release
@@ -110,12 +120,33 @@ dotnet run --project .\src\Ack05Enhanced.Probe -- run `
   --enable-bitmask --allow-sendinput
 ```
 
+## macOS preview (English)
+
+A native macOS keymap editor (menu bar app), a macOS backend, and the `ack05`
+command-line tool share the Core keymap engine, so the same configuration file
+works on both systems. They are a source-build preview and are **not yet
+verified with ACK05 hardware**. See [INSTALL.md](INSTALL.md#macos-preview) for
+permissions and usage, and `examples/media-controls.json` for a volume roller
+with play/pause, next, and previous keys.
+
+```bash
+dotnet build src/Ack05Enhanced.MacCli -c Release
+src/Ack05Enhanced.MacCli/bin/Release/net11.0/ack05 doctor
+
+dotnet workload install macos
+dotnet build src/Ack05Enhanced.Mac -c Release
+open "src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app"
+```
+
 ## プロジェクト構成
 
 ```text
 src/
-  Ack05Enhanced.Core/      OS非依存のdecode、layer routing、config、action
-  Ack05Enhanced.Windows/   HID transport、SendInput、runtime
+  Ack05Enhanced.Core/      OS非依存のdecode、layer routing、config、action、runtime
+  Ack05Enhanced.Windows/   HID transport、SendInput
+  Ack05Enhanced.MacOS/     macOS IOHID transport、CGEvent output
+  Ack05Enhanced.MacCli/    macOS ack05 CLI
+  Ack05Enhanced.Mac/       macOS AppKit keymap editor（menu bar app、preview）
   Ack05Enhanced.App/       Windows Forms keymap editor
   Ack05Enhanced.Probe/     HID / raw report診断CLI
 tests/

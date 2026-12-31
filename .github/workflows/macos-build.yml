@@ -1,0 +1,96 @@
+name: macOS build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-self-test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build macOS CLI
+        run: dotnet build src/Ack05Enhanced.MacCli -c Release
+
+      - name: Build self-tests
+        run: dotnet build tests/Ack05Enhanced.SelfTest -c Release
+
+      - name: Run deterministic self-tests
+        run: dotnet run --project tests/Ack05Enhanced.SelfTest -c Release --no-build
+
+      - name: Check native bindings without posting events
+        run: dotnet src/Ack05Enhanced.MacCli/bin/Release/net11.0/ack05.dll doctor
+
+      - name: Validate portable keymap
+        run: dotnet src/Ack05Enhanced.MacCli/bin/Release/net11.0/ack05.dll validate-config examples/portable-controls.json
+
+  # Build separately so solution builds on Windows don't require the Apple workload.
+  # .NET 11 macOS workloads bind the macOS 27.x SDK, which macos-latest (Xcode 26) lacks.
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install macOS workload
+        run: dotnet workload install macos
+
+      - name: Select the Xcode the workload targets
+        run: |
+          dotnet workload list
+          sdk="$(dotnet workload list | awk '$1 == "macos" { split($2, v, "."); print v[1] "." v[2] }')"
+          xcode="/Applications/Xcode_${sdk}.app"
+          if [ -z "$sdk" ] || [ ! -d "$xcode" ]; then
+            echo "::error::The macOS workload needs Xcode ${sdk:-unknown}, which this runner does not provide."
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Build macOS app
+        run: dotnet build src/Ack05Enhanced.Mac -c Release
+
+      - name: Verify bundle signature
+        run: codesign --verify --deep --strict "src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app"
+
+      # Offscreen render of the editor; never starts output. Needs a WindowServer session,
+      # which hosted runners normally provide, so a failure here does not fail the build.
+      - name: Render UI snapshots
+        continue-on-error: true
+        run: |
+          app="src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app/Contents/MacOS/ACK05 Enhanced"
+          export ACK05_ENHANCED_RECOVERY_PATH="$RUNNER_TEMP/draft.json"
+          "$app" --snapshot snapshots/keymap-light.png --config examples/media-controls.json --select RollerClockwise
+          "$app" --snapshot snapshots/keymap-dark.png --config examples/media-controls.json --select K2 --appearance dark
+          "$app" --snapshot snapshots/windows.png --config examples/portable-controls.json --select K7 --scope windows
+          "$app" --snapshot snapshots/macos.png --config examples/portable-controls.json --select K7 --scope macos
+
+      - name: Upload UI snapshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-ui-snapshots
+          path: snapshots/
+          if-no-files-found: ignore

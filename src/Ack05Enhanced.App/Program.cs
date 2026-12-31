@@ -18,7 +18,7 @@ internal static class Program
             try
             {
                 initialConfiguration = Ack05ConfigurationJson.Deserialize(File.ReadAllText(initialPath));
-                sourceFingerprint = RecoveryDraftStore.Fingerprint(initialPath);
+                sourceFingerprint = Ack05RecoveryDraftStore.Fingerprint(initialPath);
             }
             catch (Exception exception)
             {
@@ -31,7 +31,7 @@ internal static class Program
             }
         }
 
-        var recovery = RecoveryDraftStore.TryLoad(out var recoveryError);
+        var recovery = Ack05RecoveryDraftStore.TryLoad(out var recoveryError);
         if (!string.IsNullOrWhiteSpace(recoveryError))
         {
             MessageBox.Show(
@@ -60,7 +60,7 @@ internal static class Program
             }
             else
             {
-                RecoveryDraftStore.Delete();
+                Ack05RecoveryDraftStore.Delete();
             }
         }
 

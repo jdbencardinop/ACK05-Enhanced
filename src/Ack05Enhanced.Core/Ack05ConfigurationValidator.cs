@@ -30,7 +30,7 @@ public static partial class Ack05ConfigurationValidator
 
         if (configuration.LayerSwitch is not null)
         {
-            errors.Add("layerSwitch is obsolete in schema v4; assign layer actions to individual controls.");
+            errors.Add("layerSwitch is obsolete; assign layer actions to individual controls.");
         }
 
         if (configuration.Profiles is null || configuration.Profiles.Length == 0)
@@ -221,9 +221,9 @@ public static partial class Ack05ConfigurationValidator
                 errors.Add($"{path}: Radial Menu controls cannot also be Combo members in the first slice.");
             }
 
-            if (profile.Layers.SelectMany(layer => layer.Bindings)
-                .Any(binding => binding.Control == definition.ActivationControl &&
-                    binding.Action.Kind == Ack05ActionKind.TapHold))
+            if (profile.Layers.SelectMany(layer => layer?.Bindings ?? [])
+                .Any(binding => binding?.Control == definition.ActivationControl &&
+                    binding.AnyAction(action => action.Kind == Ack05ActionKind.TapHold)))
             {
                 errors.Add($"{path}: activationControl cannot also reference Tap & Hold.");
             }
@@ -525,20 +525,26 @@ public static partial class Ack05ConfigurationValidator
         HashSet<string> applicationMatches,
         List<string> errors)
     {
-        if (match is null || match.ProcessName is null)
+        if (match is null)
         {
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(match.ProcessName) ||
-            match.ProcessName.IndexOfAny(['/', '\\']) >= 0)
+        foreach (var scope in Enum.GetValues<Ack05Scope>())
         {
-            errors.Add($"{path}: applicationMatch.processName must be a file name without a path.");
-        }
-        else if (!applicationMatches.Add(
-            Ack05ProfileSelector.NormalizeProcessName(match.ProcessName)))
-        {
-            errors.Add($"{path}: duplicate applicationMatch.processName.");
+            if (match.ProcessFor(scope) is not { } name)
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(['/', '\\']) >= 0)
+            {
+                errors.Add($"{path} ({scope.Label()}): applicationMatch.processName must be a file name without a path.");
+            }
+            else if (!applicationMatches.Add($"{scope}:{Ack05ProfileSelector.NormalizeProcessName(name)}"))
+            {
+                errors.Add($"{path} ({scope.Label()}): duplicate applicationMatch.processName.");
+            }
         }
     }
 
@@ -606,6 +612,14 @@ public static partial class Ack05ConfigurationValidator
         }
 
         ValidateAction(binding.Action, binding.Control, layerIndex, layerCount, path, tapHolds, errors);
+        if (binding.Overrides?.Windows is { } windows)
+        {
+            ValidateAction(windows, binding.Control, layerIndex, layerCount, $"{path}, Windows", tapHolds, errors);
+        }
+        if (binding.Overrides?.MacOS is { } mac)
+        {
+            ValidateAction(mac, binding.Control, layerIndex, layerCount, $"{path}, macOS", tapHolds, errors);
+        }
     }
 
     private static void ValidateAction(
@@ -633,6 +647,10 @@ public static partial class Ack05ConfigurationValidator
         {
             case Ack05ActionKind.Disabled:
             case Ack05ActionKind.Transparent:
+            case Ack05ActionKind.Copy:
+            case Ack05ActionKind.Paste:
+            case Ack05ActionKind.Cut:
+            case Ack05ActionKind.Undo:
                 if (action.Keys is not null ||
                     action.WheelSteps is not null ||
                     action.TargetLayer is not null ||
@@ -795,15 +813,19 @@ public static partial class Ack05ConfigurationValidator
         }
     }
 
-    private static bool IsSupportedOpenTarget(string target)
+    /// <summary>
+    /// Checks target syntax without reading this computer's environment: a shared
+    /// file may hold a Windows-only %NAME% path that must still load on macOS.
+    /// Host launchers expand variables and require an absolute result.
+    /// </summary>
+    public static bool IsSupportedOpenTarget(string target)
     {
         if (target.IndexOfAny(['\0', '\r', '\n']) >= 0)
         {
             return false;
         }
 
-        if (Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        if (IsWebUrl(target))
         {
             return true;
         }
@@ -813,18 +835,42 @@ public static partial class Ack05ConfigurationValidator
             return false;
         }
 
-        try
-        {
-            return Path.IsPathFullyQualified(Environment.ExpandEnvironmentVariables(target));
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
-        {
-            return false;
-        }
+        return IsWindowsFullyQualifiedPath(target) ||
+            IsPosixAbsolutePath(target) ||
+            LeadingEnvironmentVariable().IsMatch(target);
     }
+
+    public static bool IsWebUrl(string target) =>
+        Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    public static bool IsWindowsFullyQualifiedPath(string path)
+    {
+        if (path.Length >= 3 &&
+            char.IsAsciiLetter(path[0]) &&
+            path[1] == ':' &&
+            path[2] is '\\' or '/')
+        {
+            return true;
+        }
+
+        return path.Length >= 5 &&
+            path[0] is '\\' or '/' &&
+            path[1] is '\\' or '/' &&
+            path[2] is not ('\\' or '/');
+    }
+
+    private static bool IsPosixAbsolutePath(string path) =>
+        path.Length >= 2 &&
+        path[0] == '/' &&
+        path[1] != '/';
 
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex ProfileIdPattern();
+
+    // Windows names may contain parentheses, hyphens, dots and spaces, as in %ProgramFiles(x86)%.
+    [GeneratedRegex(@"^%[A-Za-z_][^%=\\/]*%", RegexOptions.CultureInvariant)]
+    private static partial Regex LeadingEnvironmentVariable();
 }
 
 public sealed class Ack05ConfigurationException : Exception

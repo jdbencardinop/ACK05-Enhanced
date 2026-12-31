@@ -1,0 +1,184 @@
+using Ack05Enhanced.Core;
+using Ack05Enhanced.MacOS;
+using static Ack05Enhanced.Core.Ack05ConfigurationEditing;
+using static Ack05Enhanced.Core.Ack05OutputEvent;
+
+internal static class PortableProfileTests
+{
+    private const string Configuration = """
+        {
+          "schemaVersion": 5, "defaultProfileId": "default",
+          "profiles": [
+            { "id": "default", "name": "Default", "layers": [
+              { "index": 0, "bindings": [
+                { "control": "k1", "action": { "kind": "copy" }, "custom": 42,
+                  "overrides": { "macos": { "kind": "disabled" },
+                                 "windows": { "kind": "keyboardChord", "keys": ["f23"] } } },
+                { "control": "rollerClockwise", "action": { "kind": "mouseWheel", "wheelSteps": 2 },
+                  "overrides": { "macos": { "kind": "keyboardChord", "keys": ["volumeUp"] } } }
+              ] },
+              { "index": 1, "bindings": [] }
+            ] },
+            { "id": "editor", "name": "Editor",
+              "applicationMatch": { "processName": "editor.exe", "overrides": { "macos": "Editor App" } },
+              "layers": [{ "index": 0, "bindings": [] }, { "index": 1, "bindings": [] }] }
+          ]
+        }
+        """;
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void Reject(string json)
+    {
+        try
+        {
+            Ack05ConfigurationJson.Deserialize(json);
+        }
+        catch (Ack05ConfigurationException)
+        {
+            return;
+        }
+        throw new InvalidOperationException("Invalid override was accepted.");
+    }
+
+    internal static void Actions()
+    {
+        foreach (var (kind, key) in new[]
+        {
+            (Ack05ActionKind.Copy, Ack05KeyboardKey.C), (Ack05ActionKind.Cut, Ack05KeyboardKey.X),
+            (Ack05ActionKind.Paste, Ack05KeyboardKey.V), (Ack05ActionKind.Undo, Ack05KeyboardKey.Z),
+        })
+        {
+            var profile = ReplaceBinding(Ack05Configuration.CreateDefault().Profiles[0], 0,
+                Ack05Control.K1, new Ack05Action { Kind = kind });
+            foreach (var scope in new[] { Ack05Scope.Windows, Ack05Scope.MacOS })
+            {
+                var modifier = scope == Ack05Scope.Windows ? Ack05KeyboardKey.LeftControl : Ack05KeyboardKey.LeftWindows;
+                var router = new Ack05KeymapLayerRouter(profile, platform: scope);
+                var engine = new Ack05ActionEngine(profile, scope);
+                var down = router.Route(new(Ack05Control.K1, PhysicalEventType.Down)).SelectMany(engine.Apply);
+                Check(down.SequenceEqual([KeyDown(modifier), KeyDown(key)]), $"Wrong {kind} on {scope}.");
+                Check(engine.Reset().SequenceEqual([KeyUp(key), KeyUp(modifier)]), "Release order changed.");
+            }
+        }
+    }
+
+    internal static void Routing()
+    {
+        var config = Ack05ConfigurationJson.Deserialize(Configuration);
+        var profile = config.Profiles[0];
+        Ack05OutputEvent[] Run(Ack05Scope scope, Ack05Control control, PhysicalEventType type)
+        {
+            var engine = new Ack05ActionEngine(profile, scope);
+            return new Ack05KeymapLayerRouter(profile, platform: scope)
+                .Route(new(control, type)).SelectMany(engine.Apply).ToArray();
+        }
+        Check(Run(Ack05Scope.Windows, Ack05Control.K1, PhysicalEventType.Down)
+            .SequenceEqual([KeyDown(Ack05KeyboardKey.F23)]), "Windows override missing.");
+        Check(Run(Ack05Scope.MacOS, Ack05Control.K1, PhysicalEventType.Down).Length == 0, "Disabled must not inherit.");
+        Check(Run(Ack05Scope.Windows, Ack05Control.RollerClockwise, PhysicalEventType.Pulse)
+            .SequenceEqual([MouseWheel(2)]), "Missing override must inherit.");
+        Check(Run(Ack05Scope.MacOS, Ack05Control.RollerClockwise, PhysicalEventType.Pulse)
+            .SequenceEqual([KeyDown(Ack05KeyboardKey.VolumeUp), KeyUp(Ack05KeyboardKey.VolumeUp)]), "Wrong roller output.");
+        Check(MacKeyCodeMap.FindUnsupportedKeys(config).Count == 0, "Windows-only key leaked into Mac warnings.");
+        Reject(Configuration.Replace("\"macos\"", "\"macso\""));
+        Reject(Configuration.Replace("\"volumeUp\"", "\"notAKey\""));
+        Reject(Configuration.Replace("\"kind\": \"keyboardChord\", \"keys\": [\"volumeUp\"]",
+            "\"kind\": \"momentaryLayer\", \"targetLayer\": 1"));
+        Reject(Configuration.Replace("\"kind\": \"copy\"", "\"kind\": \"copy\", \"keys\": [\"c\"]"));
+        Reject(Configuration.Replace("\"kind\": \"disabled\"", "\"kind\": \"disabled\", \"kind\": \"copy\""));
+    }
+
+    internal static void Matches()
+    {
+        var config = Ack05ConfigurationJson.Deserialize(Configuration);
+        var mac = new Ack05ProfileSelector(config, Ack05Scope.MacOS);
+        var win = new Ack05ProfileSelector(config, Ack05Scope.Windows);
+        Check(mac.Select("Editor App").Id == "editor" && mac.Select("editor").Id == "default", "Mac profile mismatch.");
+        Check(win.Select("Editor").Id == "editor" && win.Select("Editor App").Id == "default", "Windows profile mismatch.");
+        Reject(Configuration.Replace("Editor App", "/Applications/Editor"));
+        Reject(Configuration.Replace("\"name\": \"Default\"", """
+            "name": "Default", "applicationMatch": { "processName": "editor app.exe" }
+            """));
+        var updated = UpdateProfileFields(config, config.Profiles[1], "editor", "Renamed", "other.exe", Ack05Scope.Windows);
+        var match = updated.Profiles[1].ApplicationMatch!;
+        Check(match.ProcessFor(Ack05Scope.Windows) == "other.exe" && match.ProcessFor(Ack05Scope.MacOS) == "Editor App"
+            && match.ProcessName == "editor.exe", "Profile edit changed another scope.");
+        updated = UpdateProfileFields(updated, updated.Profiles[1], "editor", "Renamed", "", Ack05Scope.MacOS);
+        Check(updated.Profiles[1].ApplicationMatch!.ProcessFor(Ack05Scope.MacOS) == "editor.exe", "Match reset failed.");
+    }
+
+    internal static void Editing()
+    {
+        Check(Ack05ActionCatalog.Search("Command", includeMacNames: true).Any(entry => entry.Key == Ack05KeyboardKey.LeftWindows),
+            "Could not find the Mac Command key from Windows.");
+        Check(Ack05ActionFormatting.PlatformCompactChord([Ack05KeyboardKey.VolumeUp], Ack05Scope.Windows) == "Vol+",
+            "Volume label must fit the dial.");
+        Check(Ack05ActionFormatting.PlatformChord([Ack05KeyboardKey.Space, Ack05KeyboardKey.LeftWindows], Ack05Scope.MacOS)
+            == "Left Command + Space", "Mac chord label has the wrong modifier.");
+        var doc = new Ack05EditorDocument(Ack05ConfigurationJson.Deserialize(Configuration));
+        Ack05Binding Binding() => FindBinding(doc.Configuration.Profiles[0], 0, Ack05Control.K1)!;
+        Check(doc.SetBinding("default", 0, Ack05Control.K1, Ack05Action.MouseWheel(1), out _) == Ack05EditResult.Applied,
+            "Shared edit failed.");
+        Check(doc.SetBinding("default", 0, Ack05Control.K1, null, out _, Ack05Scope.MacOS) == Ack05EditResult.Applied,
+            "Reset failed.");
+        Check(Binding().ActionFor(Ack05Scope.MacOS).WheelSteps == 1 && doc.Undo() &&
+            Binding().ActionFor(Ack05Scope.MacOS).Kind == Ack05ActionKind.Disabled && doc.Redo(), "Undo/redo lost override.");
+        doc = Ack05EditorDocument.FromRecoveryDraft(doc.CreateRecoveryDraft());
+        Check(Binding().ActionFor(Ack05Scope.Windows).Keys!.Single() == Ack05KeyboardKey.F23 &&
+            Binding().ExtensionData!["custom"].GetInt32() == 42 && Binding().Overrides!.MacOS is null,
+            "Recovery lost sibling data.");
+        Check(doc.SetBinding("default", 0, Ack05Control.K1, null, out _, Ack05Scope.Windows) == Ack05EditResult.Applied &&
+            Binding().Overrides is null, "Last reset must omit overrides.");
+        Check(doc.SetBinding("default", 0, Ack05Control.K1, null, out _) == Ack05EditResult.Invalid, "Cleared shared action.");
+        var layers = Ack05EditorDocument.CreateDefault();
+        Check(layers.SetBinding("default", 0, Ack05Control.K2, Ack05Action.MomentaryLayer(3), out _, Ack05Scope.Windows)
+            == Ack05EditResult.Applied && RemoveLastLayer(layers.Configuration.Profiles[0], out _) is null,
+            "An override's layer target must survive editing from the other OS.");
+    }
+
+    internal static void Migration()
+    {
+        var legacy = Ack05ConfigurationJson.Deserialize("""
+            { "schemaVersion": 4, "profiles": [ { "id": "default", "name": "Default",
+              "layers": [ { "index": 0, "bindings": [ { "control": "k1",
+                "action": { "kind": "keyboardChord", "keys": ["leftControl", "c"] } } ] },
+                { "index": 1, "bindings": [] } ] } ] }
+            """);
+        var json = Ack05ConfigurationJson.Serialize(legacy);
+        Check(legacy.SchemaVersion == 5 && !json.Contains("\"overrides\""), "Unexpected migration.");
+        var binding = Ack05ConfigurationJson.Deserialize(json).Profiles[0].Layers[0].Bindings[0];
+        Check(binding.Resolve(Ack05Scope.MacOS).Keys![0] == Ack05KeyboardKey.LeftControl, "Rewrote literal Ctrl into Cmd.");
+    }
+    internal static void OpenTargets()
+    {
+        // A Windows-only %NAME% target must not depend on the reading computer's environment.
+        const string variable = "ACK05_SELFTEST_UNSET_PROFILE";
+        var windowsTarget = $"%{variable}%\\Documents";
+        var json = Configuration
+            .Replace("""{ "kind": "keyboardChord", "keys": ["f23"] }""",
+                $$"""{ "kind": "openTarget", "target": "%{{variable}}%\\Documents" }""")
+            .Replace("""{ "kind": "disabled" }""", """{ "kind": "openTarget", "target": "/Applications/Music.app" }""");
+        Environment.SetEnvironmentVariable(variable, null);
+        var binding = FindBinding(Ack05ConfigurationJson.Deserialize(json).Profiles[0], 0, Ack05Control.K1)!;
+        Check(binding.Resolve(Ack05Scope.Windows).Target == windowsTarget &&
+            binding.Resolve(Ack05Scope.MacOS).Target == "/Applications/Music.app", "Open Target overrides changed.");
+
+        foreach (var target in new[] { "%USERPROFILE%\\Documents", "%ProgramFiles(x86)%\\App\\app.exe",
+            "%MY-TOOLS%\\app.exe", "%my.dir%\\x", "%MY VAR%\\x",
+            "%HOMEDRIVE%%HOMEPATH%", @"\\server\share", @"C:\Tools", "/Applications/Music.app", "https://example.com" })
+        {
+            Check(Ack05ConfigurationValidator.IsSupportedOpenTarget(target), $"Rejected {target}.");
+        }
+
+        foreach (var target in new[] { "", "/", "Documents", @"Documents\%USERPROFILE%", "%%\\x", "%1X%\\x", "% X%\\x",
+            "%A\\B%\\x", "%A/B%\\x", "%A=B%\\x",
+            "C:relative", "file:///Applications", "javascript:alert(1)", "%USERPROFILE%\\a\nb" })
+        {
+            Check(!Ack05ConfigurationValidator.IsSupportedOpenTarget(target), $"Accepted {target}.");
+        }
+    }
+}

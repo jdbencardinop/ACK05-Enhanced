@@ -9,11 +9,13 @@ public sealed class Ack05ActionEngine
     private readonly Dictionary<Ack05Control, ActiveChord> _activeChords = new();
     private readonly Dictionary<Ack05KeyboardKey, int> _keyReferenceCounts = new();
     private long _activationSequence;
+    private readonly Ack05Scope _platform;
 
-    public Ack05ActionEngine(Ack05Profile profile)
+    public Ack05ActionEngine(Ack05Profile profile, Ack05Scope? platform = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         Profile = profile;
+        _platform = platform ?? Ack05Platform.Host;
         BuildBindings(profile);
     }
 
@@ -166,7 +168,7 @@ public sealed class Ack05ActionEngine
         {
             foreach (var binding in layer.Bindings)
             {
-                if (!_bindings.TryAdd((layer.Index, binding.Control), binding.Action))
+                if (!_bindings.TryAdd((layer.Index, binding.Control), binding.Resolve(_platform)))
                 {
                     throw new ArgumentException(
                         $"Duplicate binding for Layer {layer.Index} {binding.Control}.",

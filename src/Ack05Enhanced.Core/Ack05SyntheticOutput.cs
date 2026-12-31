@@ -1,30 +1,24 @@
-using Ack05Enhanced.Core;
-
-namespace Ack05Enhanced.Windows;
+namespace Ack05Enhanced.Core;
 
 /// <summary>
-/// Applies logical output through SendInput and keeps a second safety registry.
+/// Applies logical output through a host input injector and keeps a second
+/// safety registry of synthetic keys that are still held.
 /// </summary>
-public sealed class SendInputAck05Output : IDisposable
+public sealed class Ack05SyntheticOutput : IDisposable
 {
-    private readonly IAck05WindowsInputInjector _injector;
+    private readonly IAck05InputInjector _injector;
     private readonly IAck05TargetLauncher? _targetLauncher;
     private readonly HashSet<Ack05KeyboardKey> _pressedKeys = new();
     private readonly List<Ack05KeyboardKey> _pressOrder = new();
     private bool _disposed;
 
-    public SendInputAck05Output()
-        : this(new User32WindowsInputInjector(), targetLauncher: null)
-    {
-    }
-
-    public SendInputAck05Output(IAck05WindowsInputInjector injector)
+    public Ack05SyntheticOutput(IAck05InputInjector injector)
         : this(injector, targetLauncher: null)
     {
     }
 
-    public SendInputAck05Output(
-        IAck05WindowsInputInjector injector,
+    public Ack05SyntheticOutput(
+        IAck05InputInjector injector,
         IAck05TargetLauncher? targetLauncher)
     {
         _injector = injector ?? throw new ArgumentNullException(nameof(injector));

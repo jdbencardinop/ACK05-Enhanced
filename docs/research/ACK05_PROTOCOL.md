@@ -67,6 +67,7 @@ comparing consecutive reports. Roller values are stateless pulses.
 | USB-C wired | Raw mode implemented in Rust and Linux kernel | Target, Windows verified for K1-K10/roller |
 | Bundled USB receiver | Kernel says same PID; official support | Target, hardware unavailable |
 | Direct Bluetooth | Officially supported; Rust driver explicitly panics | Enumerated on Windows; no vendor raw collection; deferred |
+| macOS, any transport | Community macOS tools read the same reports | Implemented; unverified on hardware |
 
 ## Battery report
 
@@ -183,3 +184,22 @@ candidates and releases confirmed keyboard or momentary-layer output.
 - Linux userspace driver: https://github.com/MarSik/kymars-xppen-ack05
 - Driver protocol module: https://github.com/MarSik/kymars-xppen-ack05/blob/main/src/xppen_hid/mod.rs
 - Linux kernel HID-BPF program: https://github.com/torvalds/linux/blob/master/drivers/hid/bpf/progs/XPPen__ACK05.bpf.c
+
+## macOS evidence: 2026-12-25
+
+Status: inferred from public source code; not yet verified on hardware.
+
+- The MIT-licensed `Jayphen/xp-pen` macOS app matches only VID `0x28BD` / PID
+  `0x0202` through `IOHIDManager`, requires Input Monitoring, and checks
+  `report[1] == 0xF0`. That implies macOS input report buffers include the report
+  ID byte `0x02`, so the existing decoder can read them unchanged.
+- The same app never sends the raw-mode command and still handles `F0` reports.
+  Whether the device sends `F0` reports on macOS without raw mode, and whether
+  default shortcuts are then also delivered, must be recorded during hardware
+  testing.
+- That app reads direct Bluetooth through GATT service `FFE0`, characteristic
+  `0003`, instead of HID. ACK05 Enhanced does not implement this path.
+- ACK05 Enhanced sends raw mode with `IOHIDDeviceSetReport` (output report ID
+  `0x02`, buffer starting with the report ID, as hidapi does on macOS). This is
+  unverified.
+

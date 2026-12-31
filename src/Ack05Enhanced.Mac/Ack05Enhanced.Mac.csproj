@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-macos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>true</ImplicitUsings>
+    <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+    <AssemblyName>ACK05 Enhanced</AssemblyName>
+    <RootNamespace>Ack05Enhanced.Mac</RootNamespace>
+    <ApplicationId>io.github.jdbencardinop.ack05enhanced</ApplicationId>
+    <ApplicationTitle>ACK05 Enhanced</ApplicationTitle>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!--
+      Core serializes with reflection-based System.Text.Json, which full trimming breaks.
+      Partial trimming keeps Core and the macOS backend whole, so the IL2026 analysis
+      warnings for those calls are expected and suppressed.
+    -->
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Ack05Enhanced.Core" />
+    <TrimmerRootAssembly Include="Ack05Enhanced.MacOS" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ack05Enhanced.Core\Ack05Enhanced.Core.csproj" />
+    <ProjectReference Include="..\Ack05Enhanced.MacOS\Ack05Enhanced.MacOS.csproj" />
+  </ItemGroup>
+
+</Project>

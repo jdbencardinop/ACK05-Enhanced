@@ -17,9 +17,31 @@ Expected:
 - A simulated disconnect resets held Layer 1 inputs, disposes the source, and
   reconnects to a second source.
 - Shutdown resets held input using a non-cancelable sink notification.
-- Schema v1-v3 load into schema v4, and `openTarget` round-trips its target.
+- Schema v1-v4 load into schema v5, and `openTarget` round-trips its target.
+- Injected Windows and macOS scopes resolve shortcuts, release keys, select
+  profiles and validate inactive overrides without native input or output.
 - Open Target emits exactly once on Down/Pulse, emits nothing on Up/reset, and a
   simulated shell failure is reported without throwing or changing held keys.
+- A Windows-only `%NAME%` Open Target validates without that variable; the
+  Windows launcher expands it and rejects relative, POSIX, and unexpanded results.
+- Reapplying an unchanged configuration keeps toggled layers; a real edit reloads.
+
+## Portable profiles (manual, Output OFF)
+
+1. Open `examples/portable-controls.json` on both editors. Shared K7 is
+   disabled; Windows reads Win+Space, macOS reads Control+Space.
+2. Edit Shared K7. Both explicit overrides must remain unchanged. Remove only
+   the Windows override with Use shared, then undo, redo and Save As.
+3. Reopen on the other OS. Confirm the Mac override and shared edit survived.
+4. Set different foreground process names in Profiles. Clear one override,
+   apply, save and reopen. Check the other name is preserved.
+5. In Windows Keymap, resize from the default width to 1080 px and back. Check
+   that the scope selector and **Use shared** fit at both widths. Repeat with
+   eight layers and check that the last layer remains reachable. Switch to
+   Profiles and back and verify the reset button still fits.
+6. On Windows, select macOS scope and paste an absolute macOS application path
+   into Open Target. Save and reopen. Only the macOS override should change.
+   Verify that relative paths and non-HTTP URL schemes are rejected.
 
 ## Windows system tray
 
@@ -54,6 +76,8 @@ Expected:
    Output remains ON and subsequent keyboard bindings still produce matching Up.
 7. Run Probe without `--allow-target-launch`; confirm target events are ignored and
    reported. Repeat only with a harmless target and the explicit flag.
+8. Give K2 a Windows override of `%USERPROFILE%\Documents` and a macOS override
+   of `/Applications`. Save, open the same file on macOS, and confirm it loads.
 
 Automated schema, validation, one-shot output, shell-adapter delegation, and
 non-fatal failure checks passed on 2026-07-21. GUI steps remain manual: the local
@@ -64,7 +88,7 @@ or Discard choice was made and the user's recovery data was not changed.
 
 ### Automated
 
-1. Round-trip a 4-segment definition through schema v4.
+1. Round-trip a 4-segment definition through schema v5.
 2. Reject duplicate IDs/activation inputs, three overlapping controls, pulse-only
    activation, invalid timing/count/labels, Combo/Tap & Hold conflicts, and held
    or composite segment actions.
@@ -536,7 +560,7 @@ and physical input.
 Automated self-test coverage includes schema round-trip and validation, Press
 match/fallback, Tap-only, Hold-together, reset release, and Live 10 ms timer
 confirmation, plus all-member MO release and Open Target schema/output safety.
-Current total: 43/43 deterministic tests.
+Current total: 50/50 deterministic tests.
 
 User hardware result, 2026-07-20: the requested output checklist passed, including
 MO and TG layer behavior, non-K1 layer switching, Tap & Hold tap/hold output,
@@ -682,3 +706,110 @@ Verified on 2026-07-18 with the isolated Release build: steps 1-5 passed. The
 restored draft retained `K1 + K2 -> Enter`, Revert removed it, and the following
 restart opened without a recovery prompt. External-change and corrupt-envelope UI
 paths remain manual follow-up.
+
+## macOS backend phase
+
+### Automated without hardware
+
+```bash
+dotnet build tests/Ack05Enhanced.SelfTest -c Release
+dotnet run --project tests/Ack05Enhanced.SelfTest -c Release --no-build
+dotnet build src/Ack05Enhanced.MacCli -c Release
+ack05 doctor
+ack05 list --all
+ack05 foreground
+ack05 permissions
+```
+
+Expected:
+
+- Every `Ack05KeyboardKey` maps to a unique Carbon key code, a modifier, or a
+  media key, except the documented aliases (PrintScreen/ScrollLock/Pause share
+  F13/F14/F15) and the unsupported F21-F24 and MediaStop.
+- Releasing one side of a modifier pair keeps the shared modifier flag while the
+  other side is held.
+- Play/Pause encodes `data1 = 0x100A00` down and `0x100B00` up.
+- The raw-mode buffer is `02 B0 04` padded to 32 bytes.
+- Open Target passes URLs and existing absolute paths to `/usr/bin/open` with no
+  shell, and rejects Windows, relative, `file:`, and missing targets.
+- `doctor` creates keyboard, modifier, scroll, and media events without posting
+  them, and enumerates HID interfaces without opening any.
+
+Verified on 2026-12-25 on macOS 27.2 arm64 without ACK05 hardware: 50/50 tests,
+`doctor` all OK, `list --all` enumerated the built-in keyboard and trackpad, and
+`foreground` matched `NSWorkspace.frontmostApplication`.
+
+### Hardware phase (pending)
+
+Run these in order with a USB-C cable first, then repeat on the receiver and
+direct Bluetooth. Record each result as verified, inferred, or unverified.
+
+1. Grant Input Monitoring and Accessibility to the terminal; `ack05 permissions`
+   reports both Granted.
+2. `ack05 list` shows the ACK05 and exactly one `Vendor raw candidate` with usage
+   `FF0A:0001`. Record every usage pair, transport, and report size.
+3. `ack05 monitor` without raw mode: record whether `02 F0` reports arrive at all
+   and whether XPPen default shortcuts also reach the foreground app.
+4. `ack05 monitor --enable-bitmask`: the `02 B0 04 01` reply appears, then each of
+   K1-K10, the roller center, and both roller directions decode correctly.
+5. Unplug and replug during `ack05 watch --enable-bitmask`: the service reports
+   the disconnect, reconnects, and re-enables raw mode.
+6. `ack05 run` with a media configuration: roller CW/CCW changes volume in the
+   expected direction, and Play/Pause, Next, and Previous control Music or a
+   browser.
+7. A chord such as Command+Z undoes in a text editor; a held Shift on one key
+   plus a letter on another types an uppercase letter.
+8. Wheel output scrolls in the expected direction with natural scrolling on and
+   off.
+9. Application profiles switch when the frontmost app changes.
+10. Hold a modifier key on the ACK05 and unplug it, press Ctrl+C, or send SIGTERM:
+    no key remains held.
+11. Record whether macOS shows any secure-input or permission prompts that block
+    output in password fields.
+
+## macOS editor phase
+
+### Automated without hardware
+
+```bash
+dotnet workload install macos
+dotnet build src/Ack05Enhanced.Mac -c Release
+APP="src/Ack05Enhanced.Mac/bin/Release/net11.0-macos/ACK05 Enhanced.app"
+codesign --verify --deep --strict "$APP"
+"$APP/Contents/MacOS/ACK05 Enhanced" --snapshot keymap.png --config examples/media-controls.json
+"$APP/Contents/MacOS/ACK05 Enhanced" --snapshot dark.png --appearance dark --select RollerClockwise
+"$APP/Contents/MacOS/ACK05 Enhanced" --snapshot profiles.png --workspace Profiles
+```
+
+Set `ACK05_ENHANCED_RECOVERY_PATH` to a temporary file so snapshots never touch
+the real recovery draft. Expected: 0 build warnings, a valid signature, and
+snapshots with no clipped or overlapping text in both appearances.
+
+Verified on 2026-12-25 on macOS 27.2 arm64 without ACK05 hardware: Debug and
+Release (universal) build with 0 warnings, snapshots render in light and dark,
+and the app launches and loads JSON configurations with output OFF.
+
+### Manual without hardware (pending)
+
+1. File menu: New Default, Open, Open Recent, Save, Save As, Revert to Saved,
+   and Validate; New and Open confirm before discarding edits; the title shows
+   the file and edited state.
+2. Undo/Redo through the Edit menu and Command+Z / Shift+Command+Z.
+3. Capture Shortcut and Open Target sheets accept, cancel, and validate input.
+4. Edit, then quit: the next launch offers the recovery draft.
+5. Profiles: add, rename, remove, and edit process names.
+6. Menu bar item: Open Keymap Editor and Quit work; Output toggle shows the first-use
+   confirmation.
+
+### Hardware phase (pending)
+
+1. Turn Output ON: the app requests Input Monitoring and Accessibility for
+   *ACK05 Enhanced*; after granting, output starts, with a relaunch if macOS
+   requires one.
+2. With `examples/media-controls.json`: roller CW raises and CCW lowers the
+   volume; roller press and K2 toggle play/pause; K1/K3 go to previous/next;
+   K4 mutes.
+3. Close the window with output ON: the app stays in the menu bar and output
+   continues. Quit from the menu bar: output stops with no key held.
+4. Edit a binding while output is ON: the new binding applies immediately.
+5. Repeat the media checks on the receiver and on direct Bluetooth.

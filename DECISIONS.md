@@ -1349,3 +1349,118 @@ bundled receiver remain unverified.
 Remove `RollerPress` from the enums, decoder mask, transition mapping, editor map,
 and normalization. Existing JSON files that saved `RollerPress` would then need
 manual removal before loading, so rollback after release requires a migration.
+
+## 2026-12-25: Share the Output ON runtime and add a native macOS backend
+
+### Background
+
+The owner uses the ACK05 on both Windows and macOS and wants the same keymap
+features on both, mainly media keys on the roller and buttons. Community macOS
+tools exist but provide only fixed actions, while this project's layer, Tap &
+Hold, Combo, Radial Menu, and profile logic is already OS-neutral except for the
+runtime that composed it.
+
+### Options
+
+1. Use a separate macOS tool such as `Jayphen/xp-pen` or Karabiner-Elements.
+2. Write a new macOS app and port the keymap logic.
+3. Move the runtime into Core, keep it platform-free behind small adapter
+   interfaces, and add a macOS adapter project using direct P/Invoke.
+
+### Decision
+
+Use option 3. `Ack05LiveRuntime`, `Ack05SyntheticOutput`, and their contracts
+move to Core. Windows and macOS each provide a report source, input injector,
+foreground provider, and target launcher. macOS uses IOHIDDevice, CGEvent,
+NSEvent media keys, CGWindowList, and `/usr/bin/open` with no third-party
+dependencies. Open Target validation accepts absolute paths from either system.
+
+### Reason
+
+One runtime keeps behavior and safety guarantees identical across systems, and
+one configuration file can move between machines. Direct P/Invoke avoids the
+.NET macOS workload for the CLI and keeps the backend testable from any OS.
+
+### Impact
+
+Windows behavior is unchanged; the App and Probe now construct the runtime
+through `WindowsAck05Runtime.Create()`. macOS needs Input Monitoring and
+Accessibility permissions. F21-F24 and MediaStop are unavailable on macOS, and
+letter keys follow ANSI positions. All macOS hardware behavior is unverified
+until the macOS hardware phase in `TEST_PLAN.md` is completed. A macOS GUI is a
+separate follow-up.
+
+### Rollback
+
+Remove the MacOS and MacCli projects. The Core runtime move can stay because
+Windows is unaffected; reverting it requires moving the runtime back into the
+Windows project and restoring its default constructors.
+
+## 2026-12-25: Native AppKit editor for macOS
+
+### Background
+
+The owner wants feature parity between Windows and macOS and likes the simple,
+compact Windows editor. The app should feel native on each system while staying
+recognizably the same tool.
+
+### Options
+
+1. Cross-platform UI (Avalonia or .NET MAUI) shared with Windows.
+2. A SwiftUI app that calls the C# backend through the `ack05` CLI.
+3. A C# AppKit app through the .NET macOS workload that reuses Core directly.
+
+### Decision
+
+Use option 3. The app reproduces the Instrument Workbench layout with
+frame-based custom drawing and AppKit controls, uses system fonts, accent color,
+and light/dark appearances, and binds the same Core document, editing helpers,
+action catalog, and runtime as Windows. It edits the Keymap and Profiles; Tap &
+Hold, Combos, and Radial Menus are read-only and preserved.
+
+macOS-specific behavior: New/Open/Open Recent confirm discarding unsaved edits;
+the last opened file is reopened at launch; closing the window quits when
+output is OFF and hides to the menu bar when output is ON; keys macOS cannot
+send are disabled in the palette unless already bound. A `--snapshot` mode
+renders the editor offscreen for docs and CI and never starts output.
+
+The project targets `net10.0-macos` and is not part of `Ack05Enhanced.sln`,
+because the Windows CI uses the .NET 8 SDK, which cannot restore it
+(NETSDK1147). It is built by path in the macOS workflow.
+
+### Reason
+
+Option 3 keeps one implementation of document editing, validation, and Output
+ON safety, avoids a second language, and still produces a real AppKit app with
+native menus, sheets, and a menu bar item. Option 1 would replace the working
+WinForms UI and look non-native on both systems. Option 2 would duplicate the
+editor model in Swift.
+
+### Impact
+
+macOS builds need Xcode and the macOS workload. Local builds are ad-hoc signed,
+so privacy permissions may need re-granting after rebuilds. Distribution will
+need a Developer ID signature and notarization. All Output ON behavior remains
+unverified until the macOS hardware phase in `TEST_PLAN.md` is completed.
+
+### Rollback
+
+Remove `src/Ack05Enhanced.Mac`, the `app` job in `macos-build.yml`, and its
+documentation. Core and the macOS backend are unaffected.
+
+## 2026-12-30: Independent v2, native editors and portable profiles
+
+Maintain the derivative independently, keeping upstream MIT attribution and
+history. Use one .NET 11 SDK family; build AppKit separately because Windows
+does not need the macOS workload. The Apple workload requires a macOS 14
+deployment minimum. This supersedes the separate .NET 8/10 build plan above.
+
+Borrow Kanata's platform-specific behavior, not its syntax. Nested JSON keeps
+one control's defaults and exceptions together, so an editor can change one
+scope without regenerating an independent platform map. A new schema version
+prevents older editors from silently ignoring exceptions. Existing chords are
+literal; only explicitly portable actions translate modifiers. Broad platform
+blocks, custom text parsers and BLE are outside this change.
+
+Rollback requires the previous SDKs and a pre-v5 file. Use Save As to keep
+the original when moving between editor versions.

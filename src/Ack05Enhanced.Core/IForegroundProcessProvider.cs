@@ -1,4 +1,4 @@
-namespace Ack05Enhanced.Windows;
+namespace Ack05Enhanced.Core;
 
 public interface IForegroundProcessProvider
 {

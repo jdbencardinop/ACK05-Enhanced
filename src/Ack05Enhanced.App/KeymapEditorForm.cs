@@ -1,5 +1,7 @@
 using Ack05Enhanced.Core;
 using Ack05Enhanced.Windows;
+using static Ack05Enhanced.Core.Ack05ActionFormatting;
+using static Ack05Enhanced.Core.Ack05ConfigurationEditing;
 
 namespace Ack05Enhanced.App;
 
@@ -9,24 +11,12 @@ public sealed partial class KeymapEditorForm : Form
     private const int MinimumActionPaletteHeight = 160;
     private const int PreferredActionPaletteHeight = 280;
 
-    private static readonly Ack05Control[] BindingCandidates =
-    [
-        Ack05Control.K1,
-        Ack05Control.K2,
-        Ack05Control.K3,
-        Ack05Control.K4,
-        Ack05Control.K5,
-        Ack05Control.K6,
-        Ack05Control.K7,
-        Ack05Control.K8,
-        Ack05Control.K9,
-        Ack05Control.K10,
-        Ack05Control.RollerClockwise,
-        Ack05Control.RollerCounterClockwise,
-        Ack05Control.RollerPress,
-    ];
+    private static readonly IReadOnlyList<Ack05Control> BindingCandidates = BindingControls;
 
     private readonly ComboBox _profiles = new();
+    private readonly ComboBox _editScope = new();
+    private readonly InstrumentButton _useShared = new() { Text = "Use shared", Width = 114 };
+    private Ack05Scope Scope => _editScope.SelectedIndex < 0 ? Ack05Scope.Shared : (Ack05Scope)_editScope.SelectedIndex;
     private readonly TextBox _profileId = new();
     private readonly TextBox _profileName = new();
     private readonly TextBox _processName = new();
@@ -44,7 +34,7 @@ public sealed partial class KeymapEditorForm : Form
     private readonly Label _status = new();
     private readonly Button _save = new();
     private readonly InstrumentButton _live = new();
-    private readonly Ack05LiveRuntime _liveRuntime = new();
+    private readonly Ack05LiveRuntime _liveRuntime = WindowsAck05Runtime.Create();
     private readonly RadialMenuOverlayForm _radialOverlay = new();
     private readonly Label _selectedKeyTitle = new();
     private readonly Label _selectedKeyCaption = new();
@@ -148,7 +138,7 @@ public sealed partial class KeymapEditorForm : Form
         _configuration = Normalize(configuration);
         _savedBaselineJson = savedBaselineJson ?? Ack05ConfigurationJson.Serialize(_configuration);
         _path = path;
-        _loadedFileFingerprint = loadedFileFingerprint ?? RecoveryDraftStore.Fingerprint(path);
+        _loadedFileFingerprint = loadedFileFingerprint ?? Ack05RecoveryDraftStore.Fingerprint(path);
         Text = "Instrument Workbench — ACK05 Enhanced";
         Width = 1420;
         Height = 940;
@@ -451,7 +441,7 @@ public sealed partial class KeymapEditorForm : Form
             Padding = new Padding(0, 5, 0, 7),
         };
         bar.Controls.Add(ContextLabel("PROFILE"));
-        _profiles.Width = 210;
+        _profiles.Width = 174;
         _profiles.Height = 38;
         _profiles.DropDownStyle = ComboBoxStyle.DropDownList;
         _profiles.SelectedIndexChanged += (_, _) => LoadSelectedProfile();
@@ -460,10 +450,11 @@ public sealed partial class KeymapEditorForm : Form
         addProfile.Click += (_, _) => AddProfile();
         bar.Controls.Add(addProfile);
 
-        var spacer = new Label { Width = 34, Height = 38 };
+        var spacer = new Label { Width = 8, Height = 38 };
         bar.Controls.Add(spacer);
         bar.Controls.Add(ContextLabel("LAYER"));
-        _layers.Width = 360;
+        const int preferredLayerWidth = 320;
+        _layers.Width = preferredLayerWidth;
         _layers.Height = 42;
         _layers.Appearance = TabAppearance.FlatButtons;
         _layers.ItemSize = new Size(54, 32);
@@ -500,6 +491,57 @@ public sealed partial class KeymapEditorForm : Form
         var removeLayer = new InstrumentButton { Text = "−", Width = 40 };
         removeLayer.Click += (_, _) => RemoveLastLayer();
         bar.Controls.Add(removeLayer);
+        _editScope.Width = 116;
+        _editScope.AccessibleName = "Editing scope";
+        _editScope.DropDownStyle = ComboBoxStyle.DropDownList;
+        _editScope.Items.AddRange(Enum.GetValues<Ack05Scope>().Select(scope => scope.Label()).ToArray());
+        _editScope.SelectedIndex = 0;
+        _editScope.SelectedIndexChanged += (_, _) =>
+        {
+            var selected = CurrentControl();
+            _actionPalette.SetScope(Scope);
+            LoadSelectedProfile();
+            if (selected is { } control)
+            {
+                SelectControl(control);
+            }
+            UpdateStatus($"Editing {Scope.Label()}. Output always uses Windows bindings.");
+        };
+        bar.Controls.Add(_editScope);
+        _useShared.Click += (_, _) =>
+        {
+            if (Scope == Ack05Scope.Shared || CurrentProfile() is not { } profile ||
+                CurrentControl() is not { } control)
+            {
+                return;
+            }
+
+            var updated = ReplaceBinding(profile, _selectedLayer, control, null, Scope);
+            if (!TryCommitProfileMutation(profile, updated, out var error))
+            {
+                UpdateStatus(error!);
+                return;
+            }
+            LoadBindings();
+            SelectControl(control);
+            UpdateStatus($"{control} now inherits its shared action on {Scope.Label()}.");
+        };
+        bar.Controls.Add(_useShared);
+        // The tab strip can scroll; keep the scope and reset controls fully visible.
+        bar.Layout += (_, _) =>
+        {
+            var reservedWidth = bar.Padding.Horizontal + _layers.Margin.Horizontal;
+            foreach (Control control in bar.Controls)
+            {
+                if (control != _layers && control.Visible)
+                {
+                    reservedWidth += control.Width + control.Margin.Horizontal;
+                }
+            }
+
+            _layers.Width = Math.Clamp(bar.ClientSize.Width - reservedWidth,
+                2 * _layers.ItemSize.Width, preferredLayerWidth);
+        };
         return bar;
     }
 
@@ -1181,6 +1223,8 @@ public sealed partial class KeymapEditorForm : Form
         }
 
         _workspaceMenuButton.Text = $"{name}  ▾";
+        _useShared.Visible = name == "Keymap";
+        _editScope.Enabled = name is "Keymap" or "Profiles" or "Tap & Hold";
         _workspaceMenuButton.AccessibleName = $"Workspace: {name}";
         foreach (var pair in _workspaceMenuItems)
         {
@@ -1218,7 +1262,7 @@ public sealed partial class KeymapEditorForm : Form
         }
         else if (string.Equals(name, "Keymap", StringComparison.Ordinal))
         {
-            _actionPalette.SetUsage(Ack05ActionPalette.Usage.Binding);
+            _actionPalette.SetUsage(Ack05ActionUsage.Binding);
             if (CurrentProfile() is { } profile)
             {
                 RefreshKeymapMap(profile);
@@ -1591,15 +1635,6 @@ public sealed partial class KeymapEditorForm : Form
         UpdateStatus($"Captured and applied {string.Join(" + ", dialog.CapturedKeys)}.");
     }
 
-    private static Ack05KeyboardKey[] OrderChordKeys(IEnumerable<Ack05KeyboardKey> keys) =>
-        keys.OrderBy(key => IsModifier(key) ? 0 : 1).ToArray();
-
-    private static bool IsModifier(Ack05KeyboardKey key) =>
-        key is Ack05KeyboardKey.LeftControl or Ack05KeyboardKey.RightControl or
-            Ack05KeyboardKey.LeftShift or Ack05KeyboardKey.RightShift or
-            Ack05KeyboardKey.LeftAlt or Ack05KeyboardKey.RightAlt or
-            Ack05KeyboardKey.LeftWindows or Ack05KeyboardKey.RightWindows;
-
     private static Button Button(string text, Action action)
     {
         var button = new Button { Text = text, Dock = DockStyle.Fill };
@@ -1639,7 +1674,9 @@ public sealed partial class KeymapEditorForm : Form
 
         _profileId.Text = profile.Id;
         _profileName.Text = profile.Name;
-        _processName.Text = profile.ApplicationMatch?.ProcessName ?? string.Empty;
+        var match = profile.ApplicationMatch;
+        _processName.Text = (Scope == Ack05Scope.Shared ? match?.ProcessName : match?.Overrides?.Get(Scope)) ?? string.Empty;
+        _processName.PlaceholderText = Scope == Ack05Scope.Shared ? "AfterFX.exe" : $"Shared: {match?.ProcessName ?? "no match"}";
         LoadLayerTabs(profile);
         LoadBindings();
         if (string.Equals(_activeWorkspace, "Tap & Hold", StringComparison.Ordinal))
@@ -1694,7 +1731,7 @@ public sealed partial class KeymapEditorForm : Form
         RefreshKeymapMap(profile);
         foreach (var control in BindingCandidates)
         {
-            var action = layer.Bindings.SingleOrDefault(item => item.Control == control)?.Action
+            var action = layer.Bindings.SingleOrDefault(item => item.Control == control)?.ActionFor(Scope)
                 ?? DefaultActionForLayer(_selectedLayer);
             _bindings.Rows.Add(control.ToString(), DescribeAction(action));
         }
@@ -1724,7 +1761,7 @@ public sealed partial class KeymapEditorForm : Form
 
     private void RefreshKeymapMap(Ack05Profile profile)
     {
-        _deviceMap.LoadMap(profile, _selectedLayer, showCombos: _showComboBadges);
+        _deviceMap.LoadMap(profile, _selectedLayer, showCombos: _showComboBadges, scope: Scope);
         var comboCount = profile.Combos.Count(combo =>
             combo.Controls.Length == 2 && combo.Layers.Contains(_selectedLayer));
         _comboVisibility.Text = _showComboBadges ? $"Combos {comboCount}" : "Combos OFF";
@@ -1743,11 +1780,9 @@ public sealed partial class KeymapEditorForm : Form
             return;
         }
 
-        var action = profile.Layers
-            .Single(layer => layer.Index == _selectedLayer)
-            .Bindings
-            .SingleOrDefault(binding => binding.Control == control)
-            ?.Action ?? DefaultActionForLayer(_selectedLayer);
+        var action = BindingAction(profile, _selectedLayer, control, Scope);
+        var binding = FindBinding(profile, _selectedLayer, control);
+        _useShared.Enabled = binding?.Overrides?.Get(Scope) is not null;
 
         _bindingEditorLoading = true;
         try
@@ -1767,7 +1802,7 @@ public sealed partial class KeymapEditorForm : Form
                 action.TapHoldThresholdMs ?? Ack05LayerSwitchSettings.DefaultTapHoldThresholdMs,
                 Ack05LayerSwitchSettings.MinimumTapHoldThresholdMs,
                 Ack05LayerSwitchSettings.MaximumTapHoldThresholdMs);
-            _selectedKeyCaption.Text = $"Selected key  •  Layer {_selectedLayer}";
+            _selectedKeyCaption.Text = $"Layer {_selectedLayer}  •  {binding?.ScopeDescription(Scope) ?? Scope.Label()}";
             _selectedKeyTitle.Text = ControlDisplayName(control);
             UpdateActionEditorEnabled();
         }
@@ -1785,30 +1820,20 @@ public sealed partial class KeymapEditorForm : Form
         }
 
         var id = _profileId.Text.Trim();
-        var name = _profileName.Text.Trim();
-        var process = _processName.Text.Trim();
-        var updated = CloneProfile(
+        var updatedConfiguration = UpdateProfileFields(
+            _configuration,
             profile,
             id,
-            name,
-            string.IsNullOrWhiteSpace(process) ? null : process);
-        var profiles = _configuration.Profiles
-            .Select(item => ReferenceEquals(item, profile) ? updated : item)
-            .ToArray();
+            _profileName.Text,
+            _processName.Text,
+            Scope);
 
-        var updatedConfiguration = new Ack05Configuration
+        var errors = Ack05ConfigurationValidator.Validate(updatedConfiguration);
+        if (errors.Count > 0)
         {
-            SchemaVersion = _configuration.SchemaVersion,
-            DefaultProfileId = string.Equals(
-                _configuration.DefaultProfileId,
-                profile.Id,
-                StringComparison.OrdinalIgnoreCase)
-                ? id
-                : _configuration.DefaultProfileId,
-            LayerSwitch = _configuration.LayerSwitch,
-            Profiles = profiles,
-            ExtensionData = _configuration.ExtensionData,
-        };
+            UpdateStatus(errors[0]);
+            return;
+        }
 
         RecordMutation();
         _configuration = updatedConfiguration;
@@ -1819,23 +1844,7 @@ public sealed partial class KeymapEditorForm : Form
 
     private void AddProfile()
     {
-        var id = UniqueProfileId("profile");
-        var profile = new Ack05Profile
-        {
-            Id = id,
-            Name = "New Profile",
-            Layers = DefaultLayers(),
-        };
-
-        var updatedConfiguration = new Ack05Configuration
-        {
-            SchemaVersion = _configuration.SchemaVersion,
-            DefaultProfileId = _configuration.DefaultProfileId,
-            LayerSwitch = _configuration.LayerSwitch,
-            Profiles = [.. _configuration.Profiles, profile],
-            ExtensionData = _configuration.ExtensionData,
-        };
-
+        var updatedConfiguration = Ack05ConfigurationEditing.AddProfile(_configuration, out var id);
         RecordMutation();
         _configuration = updatedConfiguration;
         ReloadKeepingProfile(id);
@@ -1845,31 +1854,20 @@ public sealed partial class KeymapEditorForm : Form
 
     private void DeleteProfile()
     {
-        if (CurrentProfile() is not { } profile || _configuration.Profiles.Length == 1)
+        if (CurrentProfile() is not { } profile)
         {
-            UpdateStatus("Keep at least one profile.");
             return;
         }
 
-        var profiles = _configuration.Profiles.Where(item => !ReferenceEquals(item, profile)).ToArray();
-        var defaultId = string.Equals(
-            _configuration.DefaultProfileId,
-            profile.Id,
-            StringComparison.OrdinalIgnoreCase)
-            ? profiles[0].Id
-            : _configuration.DefaultProfileId;
+        if (RemoveProfile(_configuration, profile, out var error) is not { } updatedConfiguration)
+        {
+            UpdateStatus(error ?? "Keep at least one profile.");
+            return;
+        }
 
         RecordMutation();
-        _configuration = new Ack05Configuration
-        {
-            SchemaVersion = _configuration.SchemaVersion,
-            DefaultProfileId = defaultId,
-            LayerSwitch = _configuration.LayerSwitch,
-            Profiles = profiles,
-            ExtensionData = _configuration.ExtensionData,
-        };
-
-        ReloadKeepingProfile(defaultId);
+        _configuration = updatedConfiguration;
+        ReloadKeepingProfile(updatedConfiguration.DefaultProfileId);
         RefreshDocumentState();
         ApplyLiveConfigurationIfValid();
     }
@@ -1881,16 +1879,13 @@ public sealed partial class KeymapEditorForm : Form
             return;
         }
 
-        if (profile.Layers.Length >= Ack05Configuration.MaximumLayerCount)
+        if (Ack05ConfigurationEditing.AddLayer(profile, out var error) is not { } updatedProfile)
         {
-            UpdateStatus($"A profile can contain up to {Ack05Configuration.MaximumLayerCount} layers.");
+            UpdateStatus(error!);
             return;
         }
 
         var index = profile.Layers.Length;
-        var updatedProfile = CloneProfileWithLayers(
-            profile,
-            [.. profile.Layers, NormalizeLayer(null, index)]);
         ReplaceProfileAndReload(profile, updatedProfile, index);
         UpdateStatus($"Added Layer {index}. Assign MO({index}) or TG({index}) to any key to reach it.");
     }
@@ -1902,54 +1897,13 @@ public sealed partial class KeymapEditorForm : Form
             return;
         }
 
-        if (profile.Layers.Length <= Ack05Configuration.MinimumLayerCount)
+        if (Ack05ConfigurationEditing.RemoveLastLayer(profile, out var error) is not { } updatedProfile)
         {
-            UpdateStatus($"Keep at least {Ack05Configuration.MinimumLayerCount} layers.");
+            UpdateStatus(error!);
             return;
         }
 
         var index = profile.Layers.Length - 1;
-        var referencing = profile.Layers
-            .SelectMany(layer => layer.Bindings.Select(binding => (layer.Index, binding)))
-            .FirstOrDefault(item => item.binding.Action.TargetLayer == index);
-        if (referencing.binding is not null)
-        {
-            UpdateStatus(
-                $"Layer {index} is still referenced by Layer {referencing.Index} {referencing.binding.Control}; remove that layer action first.");
-            return;
-        }
-
-
-        var definitionReference = profile.TapHolds.FirstOrDefault(definition =>
-            definition.OnTap.TargetLayer == index || definition.OnHold.TargetLayer == index);
-        if (definitionReference is not null)
-        {
-            UpdateStatus(
-                $"Layer {index} is still referenced by Tap & Hold {definitionReference.Id}; change that slot first.");
-            return;
-        }
-
-        var comboReference = profile.Combos.FirstOrDefault(definition =>
-            definition.Layers.Contains(index) || definition.Action.TargetLayer == index);
-        if (comboReference is not null)
-        {
-            UpdateStatus(
-                $"Layer {index} is still referenced by Combo {comboReference.Id}; change its scope or output first.");
-            return;
-        }
-
-        var radialReference = profile.RadialMenus.FirstOrDefault(definition =>
-            definition.Segments.Any(segment => segment.Action.TargetLayer == index));
-        if (radialReference is not null)
-        {
-            UpdateStatus(
-                $"Layer {index} is still referenced by Radial Menu {radialReference.Id}; change that segment first.");
-            return;
-        }
-
-        var updatedProfile = CloneProfileWithLayers(
-            profile,
-            profile.Layers.Where(layer => layer.Index != index).ToArray());
         ReplaceProfileAndReload(profile, updatedProfile, Math.Min(_selectedLayer, index - 1));
         UpdateStatus($"Removed Layer {index}.");
     }
@@ -1961,15 +1915,7 @@ public sealed partial class KeymapEditorForm : Form
     {
         _selectedLayer = selectedLayer;
         RecordMutation();
-        _configuration = new Ack05Configuration
-        {
-            SchemaVersion = _configuration.SchemaVersion,
-            DefaultProfileId = _configuration.DefaultProfileId,
-            Profiles = _configuration.Profiles
-                .Select(profile => ReferenceEquals(profile, previous) ? updated : profile)
-                .ToArray(),
-            ExtensionData = _configuration.ExtensionData,
-        };
+        _configuration = ReplaceProfile(_configuration, previous, updated);
         ReloadKeepingProfile(updated.Id);
         RefreshDocumentState();
         ApplyLiveConfigurationIfValid();
@@ -2000,7 +1946,7 @@ public sealed partial class KeymapEditorForm : Form
             return;
         }
 
-        var updatedProfile = ReplaceBinding(profile, _selectedLayer, control, action);
+        var updatedProfile = ReplaceBinding(profile, _selectedLayer, control, action, Scope);
         var updatedConfiguration = new Ack05Configuration
         {
             SchemaVersion = _configuration.SchemaVersion,
@@ -2049,6 +1995,7 @@ public sealed partial class KeymapEditorForm : Form
 
         return selectedKind switch
         {
+            { } kind when kind.IsPortable() => new Ack05Action { Kind = kind },
             Ack05ActionKind.Disabled => Ack05Action.Disabled(),
             Ack05ActionKind.Transparent => Ack05Action.Transparent(),
             Ack05ActionKind.KeyboardChord => BuildKeyboardDraft(),
@@ -2097,9 +2044,9 @@ public sealed partial class KeymapEditorForm : Form
 
         try
         {
-            _configuration = Normalize(ConfigFileStore.Load(dialog.FileName));
+            _configuration = Normalize(Ack05ConfigFileStore.Load(dialog.FileName));
             _path = dialog.FileName;
-            _loadedFileFingerprint = RecoveryDraftStore.Fingerprint(_path);
+            _loadedFileFingerprint = Ack05RecoveryDraftStore.Fingerprint(_path);
             ResetHistoryBaseline();
             LoadProfiles();
             SelectDefaultProfile();
@@ -2138,7 +2085,7 @@ public sealed partial class KeymapEditorForm : Form
             File.Exists(_path) &&
             !string.Equals(
                 _loadedFileFingerprint,
-                RecoveryDraftStore.Fingerprint(_path),
+                Ack05RecoveryDraftStore.Fingerprint(_path),
                 StringComparison.Ordinal))
         {
             var choice = MessageBox.Show(
@@ -2163,8 +2110,8 @@ public sealed partial class KeymapEditorForm : Form
         try
         {
             var savePath = _path ?? throw new InvalidOperationException("Choose a configuration path before saving.");
-            ConfigFileStore.SaveAtomic(savePath, _configuration);
-            _loadedFileFingerprint = RecoveryDraftStore.Fingerprint(savePath);
+            Ack05ConfigFileStore.SaveAtomic(savePath, _configuration);
+            _loadedFileFingerprint = Ack05RecoveryDraftStore.Fingerprint(savePath);
             _savedBaselineJson = Ack05ConfigurationJson.Serialize(_configuration);
             RefreshDocumentState();
             UpdateStatus($"Saved {Path.GetFileName(savePath)}.");
@@ -2520,8 +2467,8 @@ public sealed partial class KeymapEditorForm : Form
             _actionPalette.Enabled = enabled;
             _actionPalette.SetPulseOnly(false);
             _actionPalette.SetUsage(_tapHoldSlot == TapHoldSlot.Tap
-                ? Ack05ActionPalette.Usage.Tap
-                : Ack05ActionPalette.Usage.Hold);
+                ? Ack05ActionUsage.Tap
+                : Ack05ActionUsage.Hold);
             _tapHoldName.Enabled = enabled;
             _tapHoldTerm.Enabled = enabled;
             _tapHoldInterrupt.Enabled = enabled;
@@ -2566,16 +2513,16 @@ public sealed partial class KeymapEditorForm : Form
         Ack05TapHoldDefinition? definition)
     {
         _tapHoldSelectedControl ??= CurrentControl() ?? Ack05Control.K1;
-        _tapHoldDeviceMap.LoadMap(profile, _selectedLayer);
+        _tapHoldDeviceMap.LoadMap(profile, _selectedLayer, scope: Scope);
         _tapHoldDeviceMap.SelectedControl = _tapHoldSelectedControl;
 
         var references = definition is null
             ? Array.Empty<(int Layer, Ack05Control Control)>()
             : profile.Layers
                 .SelectMany(layer => layer.Bindings
-                    .Where(binding => binding.Action.Kind == Ack05ActionKind.TapHold &&
+                    .Where(binding => binding.ActionFor(Scope).Kind == Ack05ActionKind.TapHold &&
                         string.Equals(
-                            binding.Action.TapHoldId,
+                            binding.ActionFor(Scope).TapHoldId,
                             definition.Id,
                             StringComparison.OrdinalIgnoreCase))
                     .Select(binding => (Layer: layer.Index, binding.Control)))
@@ -2673,8 +2620,8 @@ public sealed partial class KeymapEditorForm : Form
         {
             _actionPalette.SetPulseOnly(false);
             _actionPalette.SetUsage(slot == TapHoldSlot.Tap
-                ? Ack05ActionPalette.Usage.Tap
-                : Ack05ActionPalette.Usage.Hold);
+                ? Ack05ActionUsage.Tap
+                : Ack05ActionUsage.Hold);
             _actionPalette.LoadAction(action);
             _openTargetDraft = action.Kind == Ack05ActionKind.OpenTarget ? action : null;
             var target = action.TargetLayer ?? Math.Min(1, CurrentProfile()!.Layers.Length - 1);
@@ -2844,8 +2791,8 @@ public sealed partial class KeymapEditorForm : Form
 
         var references = profile.Layers
             .SelectMany(layer => layer.Bindings.Select(binding => (layer.Index, binding)))
-            .Where(item => item.binding.Action.Kind == Ack05ActionKind.TapHold &&
-                string.Equals(item.binding.Action.TapHoldId, definition.Id, StringComparison.OrdinalIgnoreCase))
+            .Where(item => item.binding.AnyAction(action =>
+                string.Equals(action.TapHoldId, definition.Id, StringComparison.OrdinalIgnoreCase)))
             .ToArray();
         if (references.Length > 0)
         {
@@ -2954,7 +2901,7 @@ public sealed partial class KeymapEditorForm : Form
                 profile.ComboDefaults.TermMs,
                 Ack05ComboDefaults.MinimumTermMs,
                 Ack05ComboDefaults.MaximumTermMs);
-            _comboDeviceMap.LoadMap(profile, _selectedLayer);
+            _comboDeviceMap.LoadMap(profile, _selectedLayer, scope: Scope);
             _comboLayers.Items.Clear();
             foreach (var layer in profile.Layers.OrderBy(layer => layer.Index))
             {
@@ -2971,7 +2918,7 @@ public sealed partial class KeymapEditorForm : Form
             var enabled = definition is not null;
             _actionPalette.Enabled = enabled;
             _actionPalette.SetPulseOnly(false);
-            _actionPalette.SetUsage(Ack05ActionPalette.Usage.Combo);
+            _actionPalette.SetUsage(Ack05ActionUsage.Combo);
             foreach (Control control in new Control[]
             {
                 _comboName, _comboUseDefaultTerm, _comboTerm, _comboLayers,
@@ -3329,7 +3276,7 @@ public sealed partial class KeymapEditorForm : Form
         {
             var enabled = definition is not null;
             _actionPalette.Enabled = enabled;
-            _actionPalette.SetUsage(Ack05ActionPalette.Usage.Radial);
+            _actionPalette.SetUsage(Ack05ActionUsage.Radial);
             _radialName.Enabled = enabled;
             _radialActivation.Enabled = enabled;
             _radialForward.Enabled = enabled;
@@ -3944,7 +3891,7 @@ public sealed partial class KeymapEditorForm : Form
             Ack05ActionKind.Disabled => "Disabled",
             Ack05ActionKind.Transparent => "Transparent (fall through)",
             Ack05ActionKind.KeyboardChord =>
-                $"Keyboard: {string.Join(" + ", _actionPalette.SelectedKeys)}",
+                $"Keyboard: {PlatformChord(_actionPalette.SelectedKeys, Scope)}",
             Ack05ActionKind.MouseWheel => $"Mouse Wheel: {_wheelSteps.Value:+#;-#;0}",
             Ack05ActionKind.OpenTarget => DescribeAction(_openTargetDraft ?? CurrentPaletteAction()),
             Ack05ActionKind.MomentaryLayer => $"MO({SelectedTargetLayer()})",
@@ -3957,6 +3904,7 @@ public sealed partial class KeymapEditorForm : Form
         _actionSummary.Text = actionText;
         _inspectorHint.Text = _actionPalette.SelectedKind switch
         {
+            { } kind when kind.IsPortable() => "Uses Ctrl on Windows and Command on macOS.",
             Ack05ActionKind.MomentaryLayer =>
                 $"Layer {SelectedTargetLayer()} is active while {_selectedKeyTitle.Text} is held.",
             Ack05ActionKind.ToggleLayer =>
@@ -4072,7 +4020,7 @@ public sealed partial class KeymapEditorForm : Form
             _draftSaveCancellation?.Cancel();
             try
             {
-                RecoveryDraftStore.Delete();
+                Ack05RecoveryDraftStore.Delete();
             }
             catch (Exception exception)
             {
@@ -4089,11 +4037,11 @@ public sealed partial class KeymapEditorForm : Form
         {
             if (!_dirty)
             {
-                RecoveryDraftStore.Delete();
+                Ack05RecoveryDraftStore.Delete();
                 return;
             }
 
-            RecoveryDraftStore.Save(new RecoveryDraft(
+            Ack05RecoveryDraftStore.Save(new Ack05RecoveryDraft(
                 Ack05ConfigurationJson.Serialize(_configuration),
                 _savedBaselineJson,
                 _path,
@@ -4113,7 +4061,7 @@ public sealed partial class KeymapEditorForm : Form
         var cancellation = new CancellationTokenSource();
         _draftSaveCancellation = cancellation;
         var generation = Interlocked.Increment(ref _draftSaveGeneration);
-        var snapshot = new RecoveryDraft(
+        var snapshot = new Ack05RecoveryDraft(
             Ack05ConfigurationJson.Serialize(_configuration),
             _savedBaselineJson,
             _path,
@@ -4123,7 +4071,7 @@ public sealed partial class KeymapEditorForm : Form
     }
 
     private async Task SaveRecoveryDraftAfterDelayAsync(
-        RecoveryDraft snapshot,
+        Ack05RecoveryDraft snapshot,
         int generation,
         CancellationToken cancellationToken)
     {
@@ -4131,7 +4079,7 @@ public sealed partial class KeymapEditorForm : Form
         {
             await Task.Delay(650, cancellationToken);
             await Task.Run(
-                () => RecoveryDraftStore.Save(
+                () => Ack05RecoveryDraftStore.Save(
                     snapshot,
                     () => Volatile.Read(ref _draftSaveGeneration) == generation),
                 cancellationToken);
@@ -4200,16 +4148,10 @@ public sealed partial class KeymapEditorForm : Form
             return null;
         }
 
-        return Enum.Parse<Ack05Control>((string)_bindings.SelectedRows[0].Cells[0].Value);
+        return _bindings.SelectedRows[0].Cells[0].Value is string name
+            ? Enum.Parse<Ack05Control>(name)
+            : null;
     }
-
-    private static string ControlDisplayName(Ack05Control control) => control switch
-    {
-        Ack05Control.RollerClockwise => "Roller CW",
-        Ack05Control.RollerCounterClockwise => "Roller CCW",
-        Ack05Control.RollerPress => "Roller Press",
-        _ => control.ToString(),
-    };
 
     private Ack05Action CurrentBindingAction()
     {
@@ -4218,11 +4160,7 @@ public sealed partial class KeymapEditorForm : Form
             return Ack05Action.Disabled();
         }
 
-        return profile.Layers
-            .Single(layer => layer.Index == _selectedLayer)
-            .Bindings
-            .SingleOrDefault(binding => binding.Control == control)
-            ?.Action ?? DefaultActionForLayer(_selectedLayer);
+        return BindingAction(profile, _selectedLayer, control, Scope);
     }
 
     private Ack05Action CurrentPaletteAction()
@@ -4253,250 +4191,13 @@ public sealed partial class KeymapEditorForm : Form
     {
         foreach (DataGridViewRow row in _bindings.Rows)
         {
-            if ((string)row.Cells[0].Value == control.ToString())
+            if (row.Cells[0].Value is string name && name == control.ToString())
             {
                 row.Selected = true;
                 _bindings.CurrentCell = row.Cells[0];
                 return;
             }
         }
-    }
-
-    private string UniqueProfileId(string prefix)
-    {
-        var index = 1;
-        var ids = _configuration.Profiles.Select(profile => profile.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        while (ids.Contains($"{prefix}-{index}"))
-        {
-            index++;
-        }
-
-        return $"{prefix}-{index}";
-    }
-
-    private static Ack05Configuration Normalize(Ack05Configuration configuration)
-    {
-        return new()
-        {
-            SchemaVersion = Ack05Configuration.CurrentSchemaVersion,
-            DefaultProfileId = configuration.DefaultProfileId,
-            LayerSwitch = null,
-            Profiles = configuration.Profiles
-                .Select(NormalizeProfile)
-                .ToArray(),
-            ExtensionData = configuration.ExtensionData,
-        };
-    }
-
-    private static Ack05Profile NormalizeProfile(Ack05Profile profile)
-    {
-        var layerCount = profile.Layers.Length is >= Ack05Configuration.MinimumLayerCount and
-            <= Ack05Configuration.MaximumLayerCount
-            ? profile.Layers.Length
-            : Ack05Configuration.DefaultLayerCount;
-        return new()
-        {
-            Id = profile.Id,
-            Name = profile.Name,
-            ApplicationMatch = profile.ApplicationMatch,
-            TapHolds = profile.TapHolds,
-            ComboDefaults = profile.ComboDefaults,
-            Combos = profile.Combos,
-            RadialMenus = profile.RadialMenus,
-            Layers = Enumerable.Range(0, layerCount)
-                .Select(index => NormalizeLayer(
-                    profile.Layers.SingleOrDefault(layer => layer.Index == index),
-                    index))
-                .ToArray(),
-            ExtensionData = profile.ExtensionData,
-        };
-    }
-
-    private static Ack05Layer NormalizeLayer(
-        Ack05Layer? layer,
-        int index)
-    {
-        var existing = layer?.Bindings.ToDictionary(binding => binding.Control)
-            ?? new Dictionary<Ack05Control, Ack05Binding>();
-        return new Ack05Layer
-        {
-            Index = index,
-            Bindings = BindingCandidates
-                .Select(control => new Ack05Binding
-                {
-                    Control = control,
-                    Action = existing.TryGetValue(control, out var binding)
-                        ? binding.Action
-                        : DefaultActionForLayer(index),
-                    ExtensionData = binding?.ExtensionData,
-                })
-                .ToArray(),
-            ExtensionData = layer?.ExtensionData,
-        };
-    }
-
-    private static Ack05Layer[] DefaultLayers() =>
-        Ack05Configuration.CreateDefault().Profiles[0].Layers;
-
-    private static Ack05Action DefaultActionForLayer(int layerIndex) =>
-        layerIndex == 0 ? Ack05Action.Disabled() : Ack05Action.Transparent();
-
-    private static Ack05Profile CloneProfile(
-        Ack05Profile profile,
-        string id,
-        string name,
-        string? processName) =>
-        new()
-        {
-            Id = id,
-            Name = name,
-            ApplicationMatch = processName is null
-                ? null
-                : new Ack05ApplicationMatch
-                {
-                    ProcessName = processName,
-                    ExtensionData = profile.ApplicationMatch?.ExtensionData,
-                },
-            Layers = profile.Layers,
-            TapHolds = profile.TapHolds,
-            ComboDefaults = profile.ComboDefaults,
-            Combos = profile.Combos,
-            RadialMenus = profile.RadialMenus,
-            ExtensionData = profile.ExtensionData,
-        };
-
-    private static Ack05Profile CloneProfileWithLayers(
-        Ack05Profile profile,
-        Ack05Layer[] layers) =>
-        new()
-        {
-            Id = profile.Id,
-            Name = profile.Name,
-            ApplicationMatch = profile.ApplicationMatch,
-            Layers = layers,
-            TapHolds = profile.TapHolds,
-            ComboDefaults = profile.ComboDefaults,
-            Combos = profile.Combos,
-            RadialMenus = profile.RadialMenus,
-            ExtensionData = profile.ExtensionData,
-        };
-
-    private static Ack05Profile CloneProfileWithTapHolds(
-        Ack05Profile profile,
-        Ack05TapHoldDefinition[] tapHolds) =>
-        new()
-        {
-            Id = profile.Id,
-            Name = profile.Name,
-            ApplicationMatch = profile.ApplicationMatch,
-            Layers = profile.Layers,
-            TapHolds = tapHolds,
-            ComboDefaults = profile.ComboDefaults,
-            Combos = profile.Combos,
-            RadialMenus = profile.RadialMenus,
-            ExtensionData = profile.ExtensionData,
-        };
-
-    private static Ack05Profile CloneProfileWithCombos(
-        Ack05Profile profile,
-        Ack05ComboDefaults defaults,
-        Ack05ComboDefinition[] combos) =>
-        new()
-        {
-            Id = profile.Id,
-            Name = profile.Name,
-            ApplicationMatch = profile.ApplicationMatch,
-            Layers = profile.Layers,
-            TapHolds = profile.TapHolds,
-            ComboDefaults = defaults,
-            Combos = combos,
-            RadialMenus = profile.RadialMenus,
-            ExtensionData = profile.ExtensionData,
-        };
-
-    private static Ack05Profile CloneProfileWithRadialMenus(
-        Ack05Profile profile,
-        Ack05RadialMenuDefinition[] radialMenus) =>
-        new()
-        {
-            Id = profile.Id,
-            Name = profile.Name,
-            ApplicationMatch = profile.ApplicationMatch,
-            Layers = profile.Layers,
-            TapHolds = profile.TapHolds,
-            ComboDefaults = profile.ComboDefaults,
-            Combos = profile.Combos,
-            RadialMenus = radialMenus,
-            ExtensionData = profile.ExtensionData,
-        };
-
-    private static Ack05Profile ReplaceBinding(
-        Ack05Profile profile,
-        int layerIndex,
-        Ack05Control control,
-        Ack05Action action) =>
-        new()
-        {
-            Id = profile.Id,
-            Name = profile.Name,
-            ApplicationMatch = profile.ApplicationMatch,
-            Layers = profile.Layers
-                .Select(layer => layer.Index == layerIndex ? ReplaceBinding(layer, control, action) : layer)
-                .ToArray(),
-            TapHolds = profile.TapHolds,
-            ComboDefaults = profile.ComboDefaults,
-            Combos = profile.Combos,
-            RadialMenus = profile.RadialMenus,
-            ExtensionData = profile.ExtensionData,
-        };
-
-    private static Ack05Layer ReplaceBinding(Ack05Layer layer, Ack05Control control, Ack05Action action) =>
-        new()
-        {
-            Index = layer.Index,
-            Bindings = layer.Bindings
-                .Select(binding => binding.Control == control
-                    ? new Ack05Binding
-                    {
-                        Control = control,
-                        Action = action,
-                        ExtensionData = binding.ExtensionData,
-                    }
-                    : binding)
-                .ToArray(),
-            ExtensionData = layer.ExtensionData,
-        };
-
-    private static string DescribeAction(Ack05Action action) =>
-        action.Kind switch
-        {
-            Ack05ActionKind.Disabled => "Disabled",
-            Ack05ActionKind.Transparent => "Transparent",
-            Ack05ActionKind.KeyboardChord => string.Join(" + ", action.Keys ?? []),
-            Ack05ActionKind.MouseWheel => $"Wheel {action.WheelSteps:+#;-#;0}",
-            Ack05ActionKind.OpenTarget => $"Open {CompactTarget(action.Target)}",
-            Ack05ActionKind.MomentaryLayer => $"MO({action.TargetLayer})",
-            Ack05ActionKind.ToggleLayer => $"TG({action.TargetLayer})",
-            Ack05ActionKind.TapToggleHoldLayer => $"Tap/Hold({action.TargetLayer})",
-            Ack05ActionKind.TapHold => $"TH({action.TapHoldId})",
-            _ => action.Kind.ToString(),
-        };
-
-    private static string CompactTarget(string? target)
-    {
-        if (string.IsNullOrWhiteSpace(target))
-        {
-            return "target";
-        }
-
-        if (Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-        {
-            return uri.Host.Length > 0 ? uri.Host : target;
-        }
-
-        var trimmed = target.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return Path.GetFileName(trimmed) is { Length: > 0 } name ? name : target;
     }
 
     private void UpdateStatus(string message)

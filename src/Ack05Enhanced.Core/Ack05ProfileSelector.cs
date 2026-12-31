@@ -6,7 +6,7 @@ public sealed class Ack05ProfileSelector
     private readonly Ack05Profile _defaultProfile;
     private readonly Dictionary<string, Ack05Profile> _applicationProfiles;
 
-    public Ack05ProfileSelector(Ack05Configuration configuration)
+    public Ack05ProfileSelector(Ack05Configuration configuration, Ack05Scope? platform = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         Ack05ConfigurationValidator.ValidateOrThrow(configuration);
@@ -16,10 +16,11 @@ public sealed class Ack05ProfileSelector
                 profile.Id,
                 configuration.DefaultProfileId,
                 StringComparison.OrdinalIgnoreCase));
+        var host = platform ?? Ack05Platform.Host;
         _applicationProfiles = configuration.Profiles
-            .Where(profile => profile.ApplicationMatch?.ProcessName is not null)
+            .Where(profile => profile.ApplicationMatch?.ProcessFor(host) is not null)
             .ToDictionary(
-                profile => NormalizeProcessName(profile.ApplicationMatch!.ProcessName!),
+                profile => NormalizeProcessName(profile.ApplicationMatch!.ProcessFor(host)!),
                 StringComparer.OrdinalIgnoreCase);
     }
 

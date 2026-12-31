@@ -6,7 +6,7 @@ documentation fixes, and focused pull requests are welcome.
 ## Development setup
 
 - Windows 10 or 11 x64
-- .NET 8 SDK
+- .NET 11 SDK
 - A physical ACK05 is optional for Core and self-test work
 
 Run the standard checks before opening a pull request:
