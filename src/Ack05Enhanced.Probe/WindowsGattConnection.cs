@@ -9,9 +9,9 @@ using Configuration = Windows.Devices.Bluetooth.GenericAttributeProfile.GattClie
 
 namespace Ack05Enhanced.Probe;
 
-internal sealed class WindowsBleReportSourceFactory(WindowsBleDiscovery discovery) : IAck05ReportSourceFactory
+internal sealed class WindowsBleReportSourceFactory(WindowsBleDiscovery discovery)
 {
-    public async ValueTask<IAck05ReportSource?> TryOpenAsync(CancellationToken cancellationToken)
+    internal async ValueTask<WindowsBleReportSource?> TryOpenAsync(CancellationToken cancellationToken)
     {
         var paired = await DeviceInformation.FindAllAsync(
             BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
@@ -184,9 +184,10 @@ internal sealed class WindowsGattConnection : IWindowsBleConnection
         }
     }
 
-    private static void Acknowledged(GattCharacteristic sender, GattValueChangedEventArgs args)
+    private void Acknowledged(GattCharacteristic sender, GattValueChangedEventArgs args)
     {
-        // Acknowledgements must be subscribed on some revisions, but never carry input.
+        // Count the callback without reading the acknowledgement payload.
+        Notification?.Invoke(Ack05BleProtocol.Acknowledgement, ReadOnlyMemory<byte>.Empty);
     }
 
     private void StateChanged(GattCharacteristic sender, GattValueChangedEventArgs args)

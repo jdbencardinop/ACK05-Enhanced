@@ -47,6 +47,7 @@ var tests = new (string Name, Action Run)[]
     ("Windows BLE notification stream", () => WindowsBleTests.Notifications().GetAwaiter().GetResult()),
     ("Windows BLE session boundaries", () => WindowsBleTests.SessionBoundaries().GetAwaiter().GetResult()),
     ("Windows BLE subscription cleanup", () => WindowsBleTests.SubscriptionCleanup().GetAwaiter().GetResult()),
+    ("Windows BLE per-session diagnostic counts", () => WindowsBleTests.SessionCounts().GetAwaiter().GetResult()),
     ("Windows BLE service reconnect", () => WindowsBleTests.Reconnect().GetAwaiter().GetResult()),
     ("unknown configuration fields round trip", UnknownConfigurationFieldsRoundTrip),
     ("future configuration schema rejection", FutureConfigurationSchemaRejection),

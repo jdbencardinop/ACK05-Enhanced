@@ -62,6 +62,14 @@ and one Pulse per reported dial step.
 Some revisions may require a vendor command that this diagnostic never sends.
 A connection alone does not confirm working input.
 
+On disconnect or Ctrl+C, each connected session prints a `BLE session:` summary.
+`acknowledgements` and `state` count notifications separately. `state` is the
+sum of `ignored`, `snapshots` and `session ends`. If `state` is zero, no state
+notifications reached the decoder. If all were ignored, notifications arrived
+but none carried recognized input. Repeated unchanged snapshots can produce
+zero `physical transitions`. This last count includes delivered key presses,
+releases and dial pulses, not cleanup releases printed when a session stops.
+
 Press Ctrl+C to stop reconnecting. On clean shutdown, the Probe attempts to
 restore the notification settings it changed while the device is connected.
 Restoration is not guaranteed after a disconnect or a forced exit.

@@ -107,10 +107,14 @@ the requested name rule. Only `--shortcut-remote` selects the generic name.
 It pins the first unique match for that watch, requires a connection and
 checks the model on the same GATT link before subscribing, including on retry.
 
-The Probe subscribes to acknowledgements before state, never forwards
-acknowledgements, and never writes the vendor command channel. Disconnect,
-session end and queue overflow invalidate the entire queue. Each reconnect
-gets new subscriptions and a new input session.
+The Probe subscribes to acknowledgements before state and never writes the
+vendor command channel. It counts acknowledgement callbacks without reading
+their payloads. The report source counts state notifications before queuing
+valid snapshots. Disconnect, session end and queue overflow invalidate the
+entire queue, so received snapshots need not reach the input sink.
+`WindowsBleWatch` counts delivered physical transitions separately from
+session cleanup and reports totals after disposal. Each reconnect starts
+with fresh subscriptions, counts and input state.
 
 ### `Ack05Enhanced.MacOS`
 

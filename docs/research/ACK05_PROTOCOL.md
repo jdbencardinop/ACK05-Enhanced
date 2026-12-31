@@ -225,5 +225,13 @@ one Device Information service and one readable PnP ID on the same connection.
 It checks the seven-byte value for a USB-IF source and the ACK05 vendor and
 product in little-endian order. Product version can vary. See
 [Device Information Service 1.2, section 3.9](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/DIS_v1.2/out/en/index-en.html).
-This is a model check, not authentication. Availability of that value,
-notification delivery and physical input remain unverified on Windows.
+This is a model check, not authentication.
+
+**Windows follow-up on one remote:** A temporary instrumented build based on
+`f4738b7` verified the model and subscribed to both channels without a vendor
+command. In 40 seconds, including confirmed button and dial test intervals,
+all eight state notifications had the battery-like prefix. None decoded as
+input snapshots or session ends. No acknowledgements arrived. This confirms
+notification delivery on that remote, not key or dial support or a requirement
+for vendor mode. The Probe's session summary groups battery-like notifications
+with other ignored state values; it does not log payloads.

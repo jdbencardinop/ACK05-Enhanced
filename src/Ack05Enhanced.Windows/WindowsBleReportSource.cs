@@ -11,6 +11,12 @@ internal interface IWindowsBleConnection : IAsyncDisposable
     ValueTask SubscribeAsync(ushort characteristic, CancellationToken cancellationToken);
 }
 
+internal readonly record struct WindowsBleNotificationCounts(
+    long Acknowledgements, long Ignored, long Snapshots, long SessionEnds)
+{
+    internal long State => Ignored + Snapshots + SessionEnds;
+}
+
 internal sealed class WindowsBleReportSource : IAck05ReportSource
 {
     private readonly IWindowsBleConnection _connection;
@@ -20,6 +26,10 @@ internal sealed class WindowsBleReportSource : IAck05ReportSource
     private bool _ended;
     private Exception? _failure;
     private int _disposed;
+    private long _acknowledgements;
+    private long _ignored;
+    private long _snapshots;
+    private long _sessionEnds;
 
     private WindowsBleReportSource(IWindowsBleConnection connection)
     {
@@ -29,6 +39,17 @@ internal sealed class WindowsBleReportSource : IAck05ReportSource
     }
 
     public int InputReportLength => Ack05BleProtocol.StateFrameLength;
+
+    internal WindowsBleNotificationCounts Counts
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return new(_acknowledgements, _ignored, _snapshots, _sessionEnds);
+            }
+        }
+    }
 
     internal static async ValueTask<WindowsBleReportSource> OpenAsync(
         IWindowsBleConnection connection, CancellationToken cancellationToken, bool verifyModel = false)
@@ -85,12 +106,27 @@ internal sealed class WindowsBleReportSource : IAck05ReportSource
                 return;
             }
 
+            if (characteristic == Ack05BleProtocol.Acknowledgement)
+            {
+                _acknowledgements++;
+                return;
+            }
+            if (characteristic != Ack05BleProtocol.State)
+            {
+                return;
+            }
+
             switch (Ack05BleProtocol.Decode(characteristic, value.Span, out _))
             {
+                case Ack05BleNotification.Ignore:
+                    _ignored++;
+                    break;
                 case Ack05BleNotification.SessionEnd:
+                    _sessionEnds++;
                     End(null);
                     break;
                 case Ack05BleNotification.Snapshot:
+                    _snapshots++;
                     if (!_frames.Writer.TryWrite(value.ToArray()))
                     {
                         // Dropping one transition could leave a key held indefinitely.
