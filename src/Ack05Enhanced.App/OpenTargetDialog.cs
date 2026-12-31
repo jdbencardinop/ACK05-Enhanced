@@ -1,3 +1,5 @@
+using Ack05Enhanced.Core;
+
 namespace Ack05Enhanced.App;
 
 internal sealed class OpenTargetDialog : Form
@@ -56,8 +58,7 @@ internal sealed class OpenTargetDialog : Form
 
         var hint = new Label
         {
-            Text = "Windows opens the target as if it were double-clicked. " +
-                   "Choose the final file directly to replace ‘open folder, then click’.\r\n" +
+            Text = "Paste a Windows or macOS path. Browse selects a local Windows file or folder.\r\n" +
                    "Output must be ON; this action does not request administrator privileges.",
             Dock = DockStyle.Fill,
             ForeColor = SystemColors.GrayText,
@@ -150,31 +151,6 @@ internal sealed class OpenTargetDialog : Form
         Close();
     }
 
-    private static bool IsSupportedTarget(string target)
-    {
-        if (string.IsNullOrWhiteSpace(target) || target.Length > 2048)
-        {
-            return false;
-        }
-
-        if (Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-        {
-            return true;
-        }
-
-        if (target.Contains("://", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        try
-        {
-            return Path.IsPathFullyQualified(Environment.ExpandEnvironmentVariables(target));
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
-        {
-            return false;
-        }
-    }
+    private static bool IsSupportedTarget(string target) =>
+        target.Length is > 0 and <= 2048 && Ack05ConfigurationValidator.IsSupportedOpenTarget(target);
 }

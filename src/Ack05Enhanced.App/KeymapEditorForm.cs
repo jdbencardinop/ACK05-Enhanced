@@ -453,7 +453,8 @@ public sealed partial class KeymapEditorForm : Form
         var spacer = new Label { Width = 8, Height = 38 };
         bar.Controls.Add(spacer);
         bar.Controls.Add(ContextLabel("LAYER"));
-        _layers.Width = 320;
+        const int preferredLayerWidth = 320;
+        _layers.Width = preferredLayerWidth;
         _layers.Height = 42;
         _layers.Appearance = TabAppearance.FlatButtons;
         _layers.ItemSize = new Size(54, 32);
@@ -526,6 +527,21 @@ public sealed partial class KeymapEditorForm : Form
             UpdateStatus($"{control} now inherits its shared action on {Scope.Label()}.");
         };
         bar.Controls.Add(_useShared);
+        // The tab strip can scroll; keep the scope and reset controls fully visible.
+        bar.Layout += (_, _) =>
+        {
+            var reservedWidth = bar.Padding.Horizontal + _layers.Margin.Horizontal;
+            foreach (Control control in bar.Controls)
+            {
+                if (control != _layers && control.Visible)
+                {
+                    reservedWidth += control.Width + control.Margin.Horizontal;
+                }
+            }
+
+            _layers.Width = Math.Clamp(bar.ClientSize.Width - reservedWidth,
+                2 * _layers.ItemSize.Width, preferredLayerWidth);
+        };
         return bar;
     }
 

@@ -48,6 +48,8 @@
 
 ### Fixed
 
+- The Windows editor keeps **Use shared** visible at minimum width and accepts
+  macOS paths in Open Target. Windows rejects those paths before shell launch.
 - Open Target validation accepts absolute Windows and macOS paths on either
   system, so a shared configuration loads everywhere and the self-tests pass on
   macOS. A path for the other system fails at launch with a notification.

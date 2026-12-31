@@ -35,6 +35,13 @@ Expected:
 3. Reopen on the other OS. Confirm the Mac override and shared edit survived.
 4. Set different foreground process names in Profiles. Clear one override,
    apply, save and reopen. Check the other name is preserved.
+5. In Windows Keymap, resize from the default width to 1080 px and back. Check
+   that the scope selector and **Use shared** fit at both widths. Repeat with
+   eight layers and check that the last layer remains reachable. Switch to
+   Profiles and back and verify the reset button still fits.
+6. On Windows, select macOS scope and paste an absolute macOS application path
+   into Open Target. Save and reopen. Only the macOS override should change.
+   Verify that relative paths and non-HTTP URL schemes are rejected.
 
 ## Windows system tray
 

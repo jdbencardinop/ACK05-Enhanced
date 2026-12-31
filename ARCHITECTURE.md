@@ -232,7 +232,9 @@ translate one key or wheel event at a time.
 
 Core also emits an OS-independent Open Target event containing one validated
 target string. The Windows adapter expands environment variables and invokes the
-shell `open` verb. The macOS adapter expands `%NAME%` variables the same way,
+shell `open` verb only for fully qualified Windows paths and HTTP/HTTPS URLs.
+It rejects POSIX paths rather than resolving them on the current drive.
+The macOS adapter expands `%NAME%` variables the same way,
 passes only `http`/`https` URLs or existing absolute POSIX paths to `/usr/bin/open`,
 and rejects Windows paths from shared configurations at launch time. Failures become non-fatal runtime notifications and do not
 alter connection state or the pressed-key registry. Reset never repeats or closes
