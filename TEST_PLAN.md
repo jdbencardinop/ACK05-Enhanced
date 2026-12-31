@@ -96,8 +96,29 @@ or Discard choice was made and the user's recovery data was not changed.
 4. Confirm a threshold hold opens with no selection, forward/backward wrap, and
    activation release executes the selected action once.
 5. Confirm release without selection and router reset close without execution.
+6. Release pre-held navigation keys while the menu is open. Verify modifier,
+   momentary layer and pending Tap & Hold releases still resolve, while a
+   navigation-only release emits no ordinary key event.
 
-### Manual UI and placement
+### macOS editor (offline, Output OFF)
+
+1. Open `examples/portable-controls.json`. Check the empty state, create and
+   rename two menus, and verify their activations differ. Check that Combo
+   members are unavailable and that a Tap & Hold override on another layer
+   excludes its key from activation.
+2. In `examples/radial-media.json`, select each row without dirtying the file.
+   Check that reversing Forward and Backward is a single undoable edit.
+3. Give segment 6 a new label. Reject a blank or 33-character label. Shrink
+   to four segments, undo and verify the label and action return. Grow to
+   eight; new segments must be disabled.
+4. Try shortcut capture, nonzero wheel steps, Toggle Layer and Open Target.
+   Cancel a target change without changing the segment. Confirm that held
+   outputs are unavailable and layer zero cannot be chosen as a new target.
+5. Change position, hold threshold and pulses per step. Save As while editing
+   a number and reopen. Check all values, short-press bindings, deletion and
+   Undo. Repeat at minimum width and in dark appearance.
+
+### Windows manual UI and placement
 
 1. Open Radial Menus, create a definition, and confirm the editor exposes the
    three inputs, threshold, navigation step, placement, 4/6/8 count, clockwise

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 5,
+  "defaultProfileId": "media",
+  "profiles": [
+    {
+      "id": "media",
+      "name": "Media controls",
+      "radialMenus": [
+        {
+          "id": "radial0",
+          "name": "Playback",
+          "activationControl": "k7",
+          "forwardControl": "rollerClockwise",
+          "backwardControl": "rollerCounterClockwise",
+          "holdThresholdMs": 250,
+          "navigationStep": 1,
+          "position": "cursor",
+          "segments": [
+            { "label": "Play or pause", "action": { "kind": "keyboardChord", "keys": ["mediaPlayPause"] } },
+            { "label": "Next track", "action": { "kind": "keyboardChord", "keys": ["mediaNext"] } },
+            { "label": "Volume up", "action": { "kind": "keyboardChord", "keys": ["volumeUp"] } },
+            { "label": "Mute", "action": { "kind": "keyboardChord", "keys": ["volumeMute"] } },
+            { "label": "Volume down", "action": { "kind": "keyboardChord", "keys": ["volumeDown"] } },
+            { "label": "Previous track", "action": { "kind": "keyboardChord", "keys": ["mediaPrevious"] } }
+          ]
+        }
+      ],
+      "layers": [
+        {
+          "index": 0,
+          "bindings": [
+            { "control": "k7", "action": { "kind": "keyboardChord", "keys": ["mediaPlayPause"] } },
+            { "control": "rollerClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeUp"] } },
+            { "control": "rollerCounterClockwise", "action": { "kind": "keyboardChord", "keys": ["volumeDown"] } }
+          ]
+        },
+        { "index": 1, "bindings": [] }
+      ]
+    }
+  ]
+}

@@ -55,7 +55,8 @@ Date: 2026-07-21
   the complete 520 x 520 overlay inside the active monitor working area with a
   16-pixel safety margin. Active-monitor center is available as an alternative.
 - Radial Menus has a dedicated three-column editor for definitions, clockwise
-  segments, and settings, plus a safe preview that never executes an action.
+  segments, and settings. Windows also has a safe overlay preview. The macOS
+  editor lists the segments without executing actions or displaying an overlay.
 
 ## Implemented Instrument Workbench UI slice
 
@@ -171,7 +172,7 @@ ACK05の物理キー状態を直接読み、Windows上でVial / QMK型のレイ�
 ## 対象
 
 - Windows 10/11 x64、.NET 11 Desktop
-- macOS 14以降（AppKitの最小ターゲット。推奨は.NET 11のサポート対象OS。実機未検証。Radial Menusの編集はWindowsのみ）
+- macOS 14以降（AppKitの最小ターゲット。推奨は.NET 11のサポート対象OS。実機未検証。Radial MenusのオーバーレイはWindowsのみ）
 - ACK05を制作作業用の左手デバイスとして使うユーザー
 - 現行transport: USB-C有線、付属USB receiver
 - Direct Bluetoothは、Windowsでphysical identityを取得できるtransportが未確立
@@ -213,7 +214,7 @@ ACK05の物理キー状態を直接読み、Windows上でVial / QMK型のレイ�
 
 ## UI構造
 
-- 上: Keymap / Tap & Hold / Combos / Profiles、Output OFF/ON、Undo/Redo、Revert、Save
+- 上: Keymap / Tap & Hold / Combos / Radial Menus / Profiles、Output OFF/ON、Undo/Redo、Revert、Save
 - context bar: profile selector、2-8枚のlayer selector、追加／削除
 - 中央左: 実機配置に沿うroller、K1-K10 map
 - 中央右: 選択キー専用inspector。action summaryと現在actionに必要なparameterだけを表示

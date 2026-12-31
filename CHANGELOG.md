@@ -4,6 +4,9 @@
 
 ### Added
 
+- Native macOS Radial Menus editor with shared inputs, timing, placement and
+  4/6/8 labeled segments. `examples/radial-media.json` uses K7 and the roller
+  for playback and volume. The macOS runtime still uses the status bar.
 - Native macOS Combos editor: pick two members on the map, set active layers,
   order, trigger, release and timing, then choose a shared output. See
   `examples/combo-media.json` for K6 + K7 playback control.
@@ -20,10 +23,9 @@
   engine as Windows. It has not yet been tested with ACK05 hardware.
 - macOS keymap editor preview: a native AppKit app with the same Instrument
   Workbench layout as Windows, in light and dark appearances. It edits the
-  Keymap, Tap & Hold, Combos and Profiles, supports undo/redo, recovery drafts, Open Recent, and
+  Keymap, Tap & Hold, Combos, Radial Menus and Profiles, supports undo/redo, recovery drafts, Open Recent, and
   shortcut capture, and runs Output ON from a menu bar item so output continues
-  with the window closed. Radial Menus are read-only on
-  macOS. It has not yet been tested with ACK05 hardware.
+  with the window closed. It has not yet been tested with ACK05 hardware.
 - `examples/media-controls.json`: roller for volume, roller press and K2 for
   play/pause, K1/K3 for previous/next track, and K4 for mute.
 
@@ -57,6 +59,8 @@
 
 ### Fixed
 
+- Releasing a navigation key held before a Radial Menu opened now releases its
+  original modifier, momentary layer or Tap & Hold action on both platforms.
 - The Windows editor keeps **Use shared** visible at minimum width and accepts
   macOS paths in Open Target. Windows rejects those paths before shell launch.
 - Open Target validation accepts absolute Windows and macOS paths on either

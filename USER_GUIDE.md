@@ -120,12 +120,26 @@ Roller CW/CCW. Adjust the hold threshold, pulses per step, pointer/monitor-cente
 placement, and 4/6/8 clockwise segments. Select each segment, edit its external
 label, and choose a safe output from the shared Action Palette.
 
-Choose **Preview overlay** to check the wheel without executing anything. At
-runtime, hold the activation input until the wheel appears, navigate to a segment,
-then release activation to execute once. Releasing before selecting, pressing
-Escape, switching Output OFF, disconnecting, changing profile/configuration, or
-closing the app cancels without execution. Near a screen edge, the complete wheel
-is moved inward so it remains inside the active monitor work area.
+On macOS, choose **New** and select a numbered segment to change its output.
+Use **Edit Label** for its name (1–32 characters). Reducing the segment count
+removes trailing entries; **Undo** restores them. Menus apply across layers and
+platforms. Combo members cannot serve as menu inputs, and activation also
+excludes other activations and Tap & Hold bindings in any scope. To reverse the
+dial, choose **Roller CCW** for **Forward**; the two directions swap together.
+
+In `examples/radial-media.json`, the dial adjusts volume and a short K7 press
+plays or pauses. Hold K7 for 250 ms to navigate instead. The first clockwise
+step selects Play or pause; the first counterclockwise step selects Previous
+track. Selecting a row in the editor never performs its action.
+
+On Windows, choose **Preview overlay** to check the wheel without executing
+anything. On macOS, the status bar shows the runtime selection; placement is
+saved but there is no overlay yet. At runtime, hold the activation input until
+the menu opens, navigate to a segment, then release activation to execute once.
+To cancel, release before selecting, switch Output OFF, disconnect, change the
+profile or configuration, or quit the app. **Escape** cancels on Windows only.
+On macOS, closing the editor window while output is active does not quit the
+app or cancel the menu.
 
 Radial segments currently support Disabled, Keyboard Chord, Mouse Wheel, Open
 Target, and TG(n). Held layer output, Tap & Hold, Combo output, nested radial

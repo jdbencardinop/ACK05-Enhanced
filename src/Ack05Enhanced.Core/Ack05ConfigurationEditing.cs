@@ -206,6 +206,20 @@ public static class Ack05ConfigurationEditing
             ExtensionData = profile.ExtensionData,
         };
 
+    public static Ack05Control[] AvailableRadialActivations(Ack05Profile profile, string? editingMenuId = null)
+    {
+        var reserved = profile.Combos.SelectMany(c => c.Controls).ToHashSet();
+        reserved.UnionWith(profile.RadialMenus
+            .Where(menu => !string.Equals(menu.Id, editingMenuId, StringComparison.OrdinalIgnoreCase))
+            .Select(menu => menu.ActivationControl));
+        reserved.UnionWith(profile.Layers.SelectMany(layer => layer.Bindings)
+            .Where(binding => binding.AnyAction(action => action.Kind == Ack05ActionKind.TapHold))
+            .Select(binding => binding.Control));
+        return BindingControls.Where(control =>
+            control is not (Ack05Control.RollerClockwise or Ack05Control.RollerCounterClockwise) &&
+            !reserved.Contains(control)).ToArray();
+    }
+
     public static Ack05Profile CloneProfileWithRadialMenus(
         Ack05Profile profile,
         Ack05RadialMenuDefinition[] radialMenus) =>

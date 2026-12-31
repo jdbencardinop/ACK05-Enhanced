@@ -28,6 +28,7 @@ var tests = new (string Name, Action Run)[]
     ("Combo momentary layer release policy", ComboMomentaryLayerReleasePolicy),
     ("Radial Menu configuration and validation", RadialMenuConfigurationAndValidation),
     ("Radial Menu lifecycle and reset safety", RadialMenuLifecycleAndResetSafety),
+    ("Radial navigation releases earlier presses", RadialNavigationReleasesEarlierPresses),
     ("input session reset", InputSessionReset),
     ("reconnect service reset", ReconnectServiceReset),
     ("disconnect reset", DisconnectReset),
@@ -51,6 +52,7 @@ var tests = new (string Name, Action Run)[]
     ("shared Tap & Hold editing and scoped assignment", PortableProfileTests.TapHoldEditing),
     ("Tap & Hold reassignment preserves scoped action data", PortableProfileTests.TapHoldReassignment),
     ("shared combo edits preserve history and scoped bindings", PortableProfileTests.ComboEditing),
+    ("radial menu activation candidates, history and recovery", PortableProfileTests.RadialEditing),
     ("legacy v4 profile migration", PortableProfileTests.Migration),
     ("portable Open Target validation", PortableProfileTests.OpenTargets),
     ("live runtime lifecycle", () => LiveRuntimeLifecycle().GetAwaiter().GetResult()),
@@ -504,6 +506,73 @@ static void RadialMenuLifecycleAndResetSafety()
     now += TimeSpan.FromMilliseconds(250);
     Assert(comboFirst.Tick().Any(item => item.RadialMenu is { IsOpen: true }),
         "radial activation should still open after the pending Combo fails closed");
+}
+
+static void RadialNavigationReleasesEarlierPresses()
+{
+    var now = DateTimeOffset.UnixEpoch;
+    var profile = new Ack05Profile
+    {
+        Id = "navigation", Name = "Navigation",
+        Layers =
+        [
+            new Ack05Layer
+            {
+                Index = 0,
+                Bindings =
+                [
+                    new Ack05Binding { Control = Ack05Control.K2, Action = Ack05Action.MomentaryLayer(1) },
+                    new Ack05Binding { Control = Ack05Control.K3, Action = Ack05Action.KeyboardChord(Ack05KeyboardKey.LeftShift) },
+                ],
+            },
+            new Ack05Layer
+            {
+                Index = 1,
+                Bindings = [new Ack05Binding { Control = Ack05Control.K3, Action = Ack05Action.TapHold("hold") }],
+            },
+        ],
+        TapHolds = [new Ack05TapHoldDefinition
+        {
+            Id = "hold", Name = "Hold", TappingTermMs = 500,
+            OnTap = Ack05Action.KeyboardChord(Ack05KeyboardKey.A),
+            OnHold = Ack05Action.KeyboardChord(Ack05KeyboardKey.LeftControl),
+        }],
+        RadialMenus = [new Ack05RadialMenuDefinition
+        {
+            Id = "menu", Name = "Menu", ActivationControl = Ack05Control.K7,
+            ForwardControl = Ack05Control.K2, BackwardControl = Ack05Control.K3,
+            Segments = RadialMenuConfiguration().Profiles.Single().RadialMenus.Single().Segments,
+        }],
+    };
+    var router = new Ack05KeymapLayerRouter(profile, () => now);
+    var engine = new Ack05ActionEngine(profile);
+    IReadOnlyList<LayerRoutedEvent> Down(Ack05Control key) => router.Route(new(key, PhysicalEventType.Down));
+    IReadOnlyList<LayerRoutedEvent> Up(Ack05Control key) => router.Route(new(key, PhysicalEventType.Up));
+    void Open()
+    {
+        Down(Ack05Control.K7);
+        now += TimeSpan.FromMilliseconds(260);
+        Assert(router.Tick().Single().RadialMenu is { IsOpen: true, SelectedIndex: -1 }, "Expected open menu.");
+    }
+
+    AssertSequence(Down(Ack05Control.K3).SelectMany(engine.Apply), Ack05OutputEvent.KeyDown(Ack05KeyboardKey.LeftShift));
+    Open();
+    AssertSequence(Up(Ack05Control.K3).SelectMany(engine.Apply), Ack05OutputEvent.KeyUp(Ack05KeyboardKey.LeftShift));
+    Assert(Down(Ack05Control.K3).Single().RadialMenu is { SelectedIndex: 3 } && Up(Ack05Control.K3).Count == 0,
+        "New navigation presses must not leak ordinary releases.");
+    router.CancelRadialMenu();
+    Up(Ack05Control.K7);
+
+    Down(Ack05Control.K2);
+    Assert(router.ActiveLayer == 1 && Down(Ack05Control.K3).Count == 0, "Expected pending Tap & Hold on layer 1.");
+    Open();
+    Assert(Up(Ack05Control.K2).Single().Kind == LayerRouteKind.LayerChanged && router.ActiveLayer == 0,
+        "Releasing a pre-held navigation key must restore the base layer.");
+    AssertSequence(Up(Ack05Control.K3).SelectMany(engine.Apply),
+        Ack05OutputEvent.KeyDown(Ack05KeyboardKey.A), Ack05OutputEvent.KeyUp(Ack05KeyboardKey.A));
+    now += TimeSpan.FromMilliseconds(500);
+    Assert(router.Tick().Count == 0 && Up(Ack05Control.K7).Single().RadialMenu is { IsOpen: false },
+        "Earlier releases must not trigger a late hold or select a segment.");
 }
 
 static Ack05Configuration RadialMenuConfiguration() =>
