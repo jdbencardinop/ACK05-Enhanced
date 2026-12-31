@@ -184,6 +184,9 @@ internal static class WindowsBleTests
             connection.Send(BleFixtures.State(0));
             connection.Send(end);
             connection.Send(BleFixtures.State(1));
+            connection.Send([], 2);
+            Check(source.Counts == new WindowsBleNotificationCounts(0, 0, 1, 1),
+                "Session end must freeze the counts, including the invalidated snapshot.");
             Check(await source.ReadAsync(buffer, timeout.Token) == 0, "Stale frame escaped session end.");
         }
 
@@ -196,6 +199,7 @@ internal static class WindowsBleTests
         var blocked = pending.ReadAsync(buffer, timeout.Token);
         link.Disconnect();
         Check(await blocked == 0, "Disconnect did not unblock the reader.");
+        Check(pending.Counts == default, "A silent disconnect is not a session-end notification.");
 
         var busy = new Connection();
         await using var overflow = await WindowsBleReportSource.OpenAsync(busy, timeout.Token);
@@ -204,6 +208,8 @@ internal static class WindowsBleTests
             busy.Send(BleFixtures.HeldClockwise);
         }
         await Throws<IOException>(overflow.ReadAsync(buffer, timeout.Token).AsTask());
+        Check(overflow.Counts.Snapshots == WindowsBleReportSource.QueueCapacity + 1,
+            "The snapshot that caused overflow was received, even though it was not delivered.");
     }
 
     internal static async Task SubscriptionCleanup()
@@ -234,6 +240,54 @@ internal static class WindowsBleTests
         Check(await read == 0 && active.Detached && active.Disposals == 1, "Dispose did not close exactly once.");
     }
 
+    internal static async Task SessionCounts()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var quiet = new Connection();
+        var active = new Connection();
+        var ignoredOnly = await WindowsBleReportSource.OpenAsync(quiet, timeout.Token);
+        for (var i = 0; i < 8; i++)
+        {
+            quiet.Send(BleFixtures.Battery);
+        }
+        quiet.Disconnect();
+
+        active.OnSubscribe = id => active.Send([], id);
+        var inputSource = await WindowsBleReportSource.OpenAsync(active, timeout.Token);
+        active.Send(BleFixtures.Reconnect, 2);
+        active.Send(BleFixtures.State(1), 99);
+        active.Send(BleFixtures.State(1)[..8]);
+        active.Send(BleFixtures.HeldClockwise);
+        active.Send(BleFixtures.HeldClockwise);
+        active.Send(BleFixtures.State(1));
+        active.Send(BleFixtures.State(1));
+        active.Send(BleFixtures.State(0));
+        active.Send(BleFixtures.State(4));
+
+        var sink = new RecordingInputSink(timeout);
+        var summaries = new List<string>();
+        var attempts = 0;
+        var watch = new WindowsBleWatch(_ => ++attempts switch
+        {
+            1 => ValueTask.FromResult<WindowsBleReportSource?>(null),
+            2 => ValueTask.FromException<WindowsBleReportSource?>(new IOException("Setup failed.")),
+            3 => ValueTask.FromResult<WindowsBleReportSource?>(ignoredOnly),
+            4 => ValueTask.FromResult<WindowsBleReportSource?>(inputSource),
+            _ => throw new InvalidOperationException("Unexpected reconnect."),
+        }, sink, summaries.Add);
+
+        // The recording sink cancels on K3 Down in the second connected session.
+        await watch.RunAsync(TimeSpan.Zero, timeout.Token);
+        Check(attempts == 4, "Cancellation must not start another connection attempt.");
+        Check(summaries.SequenceEqual(new[]
+        {
+            "BLE session: acknowledgements=0, state=8, ignored=8, snapshots=0, session ends=0, physical transitions=0.",
+            "BLE session: acknowledgements=2, state=8, ignored=2, snapshots=6, session ends=0, physical transitions=7.",
+        }), "Expected one counts-only summary per connected session, not per discovery attempt.");
+        Check(sink.Events.Count == 8 && !sink.Events[^1].TokenCanBeCanceled &&
+            sink.Events[^1].Input.InputType == PhysicalEventType.Up, "Missing final cleanup release.");
+    }
+
     internal static async Task Reconnect()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -242,10 +296,12 @@ internal static class WindowsBleTests
         var oldSource = await WindowsBleReportSource.OpenAsync(first, timeout.Token);
         var newSource = await WindowsBleReportSource.OpenAsync(second, timeout.Token);
         var sink = new RecordingInputSink(timeout);
-        var service = new Ack05InputService(new ScriptedReportSourceFactory(oldSource, newSource),
-            sink, new Ack05InputServiceOptions(TimeSpan.Zero, useKeymapLayers: true));
+        var sources = new Queue<WindowsBleReportSource>([oldSource, newSource]);
+        var summaries = new List<string>();
+        var watch = new WindowsBleWatch(_ => ValueTask.FromResult<WindowsBleReportSource?>(sources.Dequeue()),
+            sink, summaries.Add);
         first.Send(BleFixtures.State(4));
-        var running = service.RunAsync(timeout.Token);
+        var running = watch.RunAsync(TimeSpan.Zero, timeout.Token);
         Check(sink.Events.Count == 1, "First session did not deliver K3.");
         first.Send([2, 0xF8]);
         first.Send(BleFixtures.State(0));
@@ -256,6 +312,11 @@ internal static class WindowsBleTests
             .SequenceEqual(expected), "Reconnect lost a fresh press or replayed a deliberate release.");
         Check(first.Detached && second.Detached && first.Disposals == 1 && second.Disposals == 1,
             "Old BLE callbacks survived cleanup.");
+        Check(summaries.SequenceEqual(new[]
+        {
+            "BLE session: acknowledgements=0, state=2, ignored=0, snapshots=1, session ends=1, physical transitions=1.",
+            "BLE session: acknowledgements=0, state=1, ignored=0, snapshots=1, session ends=0, physical transitions=1.",
+        }), "Counted cleanup as input or carried counts across reconnect.");
     }
 
     private static async Task Throws<T>(Task task) where T : Exception

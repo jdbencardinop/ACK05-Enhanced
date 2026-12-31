@@ -312,13 +312,13 @@ static async Task<int> BleWatchAsync(string[] options)
         eventArgs.Cancel = true;
         cancellation.Cancel();
     };
-    var service = new Ack05InputService(
-        new WindowsBleReportSourceFactory(discovery),
+    var watch = new WindowsBleWatch(
+        new WindowsBleReportSourceFactory(discovery).TryOpenAsync,
         new ConsoleAck05InputSink(discovery.ShortcutRemote
             ? "a paired and connected Shortcut Remote"
             : "a paired ACK05 Bluetooth device"),
-        new Ack05InputServiceOptions(TimeSpan.FromSeconds(3), useKeymapLayers: true));
-    await service.RunAsync(cancellation.Token);
+        Console.WriteLine);
+    await watch.RunAsync(TimeSpan.FromSeconds(3), cancellation.Token);
     return 0;
 }
 
@@ -441,6 +441,7 @@ static int ShowHelp()
     Console.WriteLine("  ble-watch --subscribe             experimental Bluetooth watch; writes notification settings only");
     Console.WriteLine("  ble-watch --subscribe --shortcut-remote");
     Console.WriteLine("                                    check connected Shortcut Remote model before subscribing");
+    Console.WriteLine("  Both BLE modes report notification and input counts at the end of each session.");
     Console.WriteLine("  run --config <path> --enable-bitmask --allow-sendinput [--allow-target-launch]");
     Console.WriteLine("                                    run one profile; target launch is separately opt-in");
     Console.WriteLine("  raw-input                         observe ACK05 Windows Raw Input events");
